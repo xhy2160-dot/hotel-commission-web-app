@@ -60,6 +60,17 @@
           <p v-else class="funds__hint">正在读取微信商户账户</p>
           <em v-if="wxBalanceHint">{{ wxBalanceHint }}</em>
         </div>
+        <div>
+          <h3>支付宝商户余额</h3>
+          <p v-if="aliBalance.error" class="funds__error">{{ aliBalance.error }}</p>
+          <template v-else-if="aliBalance.available !== null">
+            <strong>¥{{ formatYuan(aliBalance.available) }}</strong>
+            <div v-if="aliBalance.pending" class="funds__more">
+              <span>冻结 ¥{{ formatYuan(aliBalance.pending) }}</span>
+            </div>
+          </template>
+          <p v-else class="funds__hint">正在读取支付宝商户账户</p>
+        </div>
         <router-link :to="{ path: '/stats', query: { from: bounds.from, to: bounds.to } }" class="funds__stat">
           <h3>已获得佣金</h3>
           <strong>¥{{ formatYuan(commission) }}</strong>
@@ -97,7 +108,7 @@
 import { computed, ref, watch } from 'vue'
 import TrendChart from '@/components/TrendChart.vue'
 import { useAuthStore } from '@/stores/auth.js'
-import { getBusinessStats, getDashboard, getDashboardSeries, getFirstOrderRates, getWechatMerchantBalance } from '@/api/index.js'
+import { getAlipayMerchantBalance, getBusinessStats, getDashboard, getDashboardSeries, getFirstOrderRates, getWechatMerchantBalance } from '@/api/index.js'
 import { formatFirstOrderRate, firstOrderRateHint } from '@/utils/firstOrderRates.js'
 import { rangeBounds } from '@/utils/range.js'
 
@@ -134,6 +145,14 @@ const wxBalance = ref({
   accounts: [],
   queried_at: '',
   as_of: '',
+  source: '',
+  error: '',
+})
+const aliBalance = ref({
+  available: null,
+  pending: null,
+  accounts: [],
+  queried_at: '',
   source: '',
   error: '',
 })
@@ -191,6 +210,12 @@ function wechatErrorText(error) {
   return text
 }
 
+function alipayErrorText(error) {
+  const text = error?.response?.data?.message || error?.message || '读取支付宝商户余额失败'
+  if (String(text).includes('未配置')) return '服务器还没有配置支付宝证书。'
+  return text
+}
+
 const rangeLabel = computed(() => ranges.find((item) => item.id === range.value)?.label || '')
 const wxBalanceHint = computed(() => {
   if (wxBalance.value.as_of) return `截至 ${wxBalance.value.as_of} 资金账单`
@@ -220,6 +245,22 @@ function applyWechat(wxRes) {
   }
 }
 
+function applyAlipay(aliRes) {
+  if (aliRes?.error) {
+    aliBalance.value = { ...aliBalance.value, error: alipayErrorText(aliRes.error) }
+    return
+  }
+  const ali = aliRes?.data || {}
+  aliBalance.value = {
+    available: ali.available ?? null,
+    pending: ali.pending ?? null,
+    accounts: ali.accounts || [],
+    queried_at: ali.queried_at || '',
+    source: ali.source || '',
+    error: ali.message ? alipayErrorText(new Error(ali.message)) : '',
+  }
+}
+
 const todos = computed(() => [
   { label: '待处理提现', value: counts.value.pendingWithdrawals, to: '/withdrawals?pending=1' },
   { label: '待处理申诉', value: counts.value.pendingAppeals, to: '/user-appeals?pending=1' },
@@ -232,11 +273,16 @@ async function loadWechat() {
   const wxRes = await getWechatMerchantBalance().catch((error) => ({ error }))
   applyWechat(wxRes)
 }
+async function loadAlipay() {
+  const aliRes = await getAlipayMerchantBalance().catch((error) => ({ error }))
+  applyAlipay(aliRes)
+}
 async function loadDashboard() {
   const requestId = ++loadId
   if (!wxStarted) {
     wxStarted = true
     loadWechat().catch(() => {})
+    loadAlipay().catch(() => {})
   }
   try {
     const allTime = { from: '1970-01-01', to: bounds.value.to }
@@ -311,7 +357,7 @@ watch(range, loadDashboard, { immediate: true })
 .panel strong { font-size: 20px; }
 .panel em { color: #9ca3af; font-style: normal; font-size: 12px; }
 .funds { margin-bottom: 16px; padding: 16px; }
-.funds__cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+.funds__cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; align-items: start; }
 .funds h3 { margin: 0 0 8px; }
 .funds strong { display: block; font-size: 28px; letter-spacing: -0.03em; }
 .funds__more { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; color: #6b7280; font-size: 13px; }

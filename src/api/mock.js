@@ -594,6 +594,18 @@ export const getWechatMerchantBalance = async () => ({
   },
 })
 
+export const getAlipayMerchantBalance = async () => ({
+  data: {
+    queried_at: new Date().toISOString(),
+    available: 864.2,
+    pending: 0,
+    source: 'realtime',
+    accounts: [
+      { type: 'ALIPAY', label: '支付宝账户', available: 864.2, pending: 0 },
+    ],
+  },
+})
+
 export const getBusinessStats = async (query = {}) => {
   const from = query.from
   const to = query.to
@@ -836,6 +848,35 @@ export const getHyattOrders = async (params) => {
   const page = Number(query.page || 1)
   const limit = Number(query.limit || 10)
   let list = [...hyattOrders]
+  const keyword = String(query.confirmation || query.q || '').trim()
+  if (keyword) list = list.filter((row) => String(row.confirmation_number || '').includes(keyword))
+  if (query.from || query.to) list = list.filter((row) => inDayRange(row.arrival_date, query.from, query.to))
+  list.sort((a, b) => b.id - a.id)
+  const start = (page - 1) * limit
+  return {
+    data: list.slice(start, start + limit),
+    pagination: { currentPage: page, totalItems: list.length, totalPages: Math.ceil(list.length / limit) || 1, pageSize: limit },
+  }
+}
+
+// --- Accor (Onyx) orders: mirrors Site2OnyxOrderSummary filter chain_name='ACCOR', funding_status='FUNDED', commission_status='COMMISSION' ---
+const accorOrders = [
+  { id: 9101, transaction_id: 'AC-TXN-9101', chain_code: 'RT', chain_name: 'ACCOR', brand_name: 'Sofitel', property_name: '上海海仑宾馆索菲特酒店', guest_last_name: 'WANG', confirmation_number: 'AC77412001', arrival_date: '2026-09-15', departure_date: '2026-09-17', nights: 2, rooms: 1, commission_amount: '96.00', commission_currency: 'USD', payment_amount: '96.00', payment_currency: 'USD', payment_date: '2026-09-25', invoice_number: 'INV-AC-001', funding_status: 'FUNDED', commission_status: 'COMMISSION', createdAt: '2026-09-25T02:00:00.000Z' },
+  { id: 9102, transaction_id: 'AC-TXN-9102', chain_code: 'RT', chain_name: 'ACCOR', brand_name: 'Novotel', property_name: '北京诺富特和平宾馆', guest_last_name: 'CHEN', confirmation_number: 'AC77412002', arrival_date: '2026-08-20', departure_date: '2026-08-21', nights: 1, rooms: 1, commission_amount: '54.30', commission_currency: 'USD', payment_amount: '54.30', payment_currency: 'USD', payment_date: '2026-08-30', invoice_number: 'INV-AC-002', funding_status: 'FUNDED', commission_status: 'COMMISSION', createdAt: '2026-08-30T02:00:00.000Z' },
+]
+
+export const bindAccorOrder = async (data) => {
+  const row = accorOrders.find((item) => item.id === Number(data?.id))
+  if (!row) throw new Error('雅高订单不存在')
+  row.bound_order_no = String(data?.customer_order_no || '').trim()
+  return { data: row }
+}
+
+export const getAccorOrders = async (params) => {
+  const query = readParams(params)
+  const page = Number(query.page || 1)
+  const limit = Number(query.limit || 10)
+  let list = [...accorOrders]
   const keyword = String(query.confirmation || query.q || '').trim()
   if (keyword) list = list.filter((row) => String(row.confirmation_number || '').includes(keyword))
   if (query.from || query.to) list = list.filter((row) => inDayRange(row.arrival_date, query.from, query.to))

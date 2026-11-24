@@ -41,6 +41,7 @@ export const getBusinessStats = pick(mock.getBusinessStats, (query) => get('/sta
 export const getFirstOrderRates = pick(mock.getFirstOrderRates, (query) => get('/first-order-rates', query))
 export const getDashboardSeries = pick(mock.getDashboardSeries, (query) => get('/dashboard/series', query))
 export const getWechatMerchantBalance = pick(mock.getWechatMerchantBalance, () => get('/wechat-merchant/balance'))
+export const getAlipayMerchantBalance = pick(mock.getAlipayMerchantBalance, () => get('/alipay-merchant/balance'))
 export const getPromotions = pick(mock.getPromotions, () => get('/promotions'))
 export const previewPromotion = pick(mock.previewPromotion, (query) => get('/promotions/preview', query))
 export const getPromotionDetail = pick(mock.getPromotionDetail, (id) => get('/promotions/detail', { id }))
@@ -51,5 +52,7 @@ export const deletePromotion = pick(mock.deletePromotion, (data) => post('/promo
 export const getHotelGroupStats = pick(mock.getHotelGroupStats, (query) => get('/hotel-groups', query))
 export const getHyattOrders = pick(mock.getHyattOrders, (params) => get('/orders/hyatt-orders', params))
 export const bindHyattOrder = pick(mock.bindHyattOrder, (data) => post('/orders/hyatt-orders/bind', data))
+export const getAccorOrders = pick(mock.getAccorOrders, (params) => get('/orders/accor-orders', params))
+export const bindAccorOrder = pick(mock.bindAccorOrder, (data) => post('/orders/accor-orders/bind', data))
 
 export const api = () => {}
