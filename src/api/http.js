@@ -9,6 +9,38 @@ const http = axios.create({
     withCredentials: true // Automatically send cookies across requests
 })
 
+// --- Session-expiry handling -------------------------------------------
+// When any API call comes back 401, the session is gone: clear the local
+// auth state and go to /login. Two requests must never trigger this:
+//   - the /auth/me probe (the router guard + checkAuth own that flow)
+//   - the login request itself (a failed login is a form error, not expiry)
+// Concurrent 401s collapse into a single redirect.
+let redirectingToLogin = false
+
+const isAuthProbe = (config) => {
+    const url = String(config?.url || '')
+    return url.includes('/auth/me') || url.includes('/login')
+}
+
+async function handleUnauthorized(config) {
+    if (redirectingToLogin || isAuthProbe(config)) return
+    if (window.location.pathname === '/login') return
+    redirectingToLogin = true
+    try {
+        const [{ useAuthStore }, { default: router }] = await Promise.all([
+            import('@/stores/auth.js'),
+            import('@/router/index.js')
+        ])
+        useAuthStore().user = null
+        await router.replace('/login')
+    } catch (err) {
+        console.warn('跳转登录页失败:', err)
+        window.location.assign('/login')
+    } finally {
+        redirectingToLogin = false
+    }
+}
+
 // Request Interceptor
 http.interceptors.request.use(
     config => {
@@ -32,6 +64,7 @@ http.interceptors.response.use(
         if (res.code && res.code !== 0) {
             if (res.code === 401) {
                 console.warn('未登录或登录已过期')
+                handleUnauthorized(response.config)
             }
             return Promise.reject(new Error(res.message || '请求失败'))
         }
@@ -43,6 +76,7 @@ http.interceptors.response.use(
             switch (error.response.status) {
                 case 401:
                     console.warn('未授权，请重新登录')
+                    handleUnauthorized(error.config)
                     break
                 case 403:
                     console.warn('没有权限访问')

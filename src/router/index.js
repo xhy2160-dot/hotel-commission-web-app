@@ -52,7 +52,11 @@ const router = createRouter({
 
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
-  if (!authStore.initialized) await authStore.checkAuth()
+  // Re-validate the session on navigation into the admin area, not just on
+  // first load: a token can expire mid-session, and the locally stored user
+  // alone would otherwise keep passing this guard forever.
+  const needsAuth = to.matched.some((record) => record.meta.requiresAuth)
+  if (needsAuth && (!authStore.initialized || authStore.user)) await authStore.checkAuth()
   const isAuthenticated = !!authStore.user
   if (to.matched.some((record) => record.meta.requiresAuth) && !isAuthenticated) next('/login')
   else if (to.path === '/login' && isAuthenticated) next('/')
