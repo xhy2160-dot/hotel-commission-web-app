@@ -32,28 +32,6 @@
         @save="fetchAppeals"
     />
 
-    <div v-if="emailOpen" class="email-overlay" @click.self="emailOpen = false">
-      <div class="email-card">
-        <div class="email-header">
-          <span>申诉邮件</span>
-          <button type="button" class="close-icon" @click="emailOpen = false">&times;</button>
-        </div>
-        <label class="email-label">主题</label>
-        <input v-model="emailDraft.subject" class="email-subject" />
-        <label class="email-label">正文（加粗斜体下划线为需手填）</label>
-        <div
-          ref="emailBodyEl"
-          class="email-body email-body--rich"
-          contenteditable="true"
-          @input="syncEmailBody"
-        />
-        <div class="email-actions">
-          <button type="button" class="btn btn-secondary" @click="emailOpen = false">关闭</button>
-          <button type="button" class="btn btn-primary" @click="copyEmail">复制邮件</button>
-        </div>
-      </div>
-    </div>
-
     <LoadingSpinner v-if="loading" />
     <div v-else class="table-wrapper">
       <DataTable
@@ -86,27 +64,21 @@
             {{ statusLabel[row.status] || row.status }}
           </span>
         </template>
-        <template #[`cell(email)`]="{ row }">
-          <button type="button" class="mail-btn" :disabled="emailLoadingId === row.id" @click="openEmail(row)">
-            {{ emailLoadingId === row.id ? '生成中...' : '发邮件' }}
-          </button>
-        </template>
       </DataTable>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted, watch } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import DataTable from '@/components/DataTable.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import AppealPopover from '@/components/AppealPopover.vue'
-import { getAppeals, getOrderDetail, searchScraperOrders } from '@/api/index.js'
+import { getAppeals } from '@/api/index.js'
 import { inDayRange, parseTime } from '@/utils/range.js'
 import { formatLocalISO, formatLocalTime } from '@/utils/formatDate.js'
 import { downloadExcel, exportFileName } from '@/utils/exportExcel.js'
-import { buildAppealEmail, pickScraperHit } from '@/utils/appealEmail.js'
 import { useToast } from '@/composables/useToast.js'
 
 const route = useRoute()
@@ -119,10 +91,6 @@ const currentPage = ref(1)
 const limit = 10
 const isPopoverOpen = ref(false)
 const currentAppeal = ref({})
-const emailOpen = ref(false)
-const emailDraft = ref({ subject: '', body: '', bodyHtml: '' })
-const emailBodyEl = ref(null)
-const emailLoadingId = ref(null)
 
 const tabList = [
   { name: '全部' },
@@ -141,8 +109,7 @@ const columns = [
   { key: 'reply_content', label: '处理回复' },
   { key: 'create_time', label: '创建时间' },
   { key: 'update_time', label: '更新时间' },
-  { key: 'staff', label: '员工' },
-  { key: 'email', label: '发邮件', sortable: false }
+  { key: 'staff', label: '员工' }
 ]
 
 const appealList = ref([])
@@ -223,7 +190,7 @@ const exportRows = () => {
     ...item,
     status: statusLabel[item.status] || item.status
   }))
-  downloadExcel(exportFileName('申诉'), columns.filter((col) => col.key !== 'email'), rows)
+  downloadExcel(exportFileName('申诉'), columns, rows)
 }
 
 const handleSearch = () => {
@@ -246,67 +213,6 @@ const handleTabChange = (index) => {
 const handleActionClick = (row) => {
   currentAppeal.value = row
   isPopoverOpen.value = true
-}
-
-const openEmail = async (row) => {
-  emailLoadingId.value = row.id
-  try {
-    let extras = {}
-    if (row.hotel_order_id) {
-      try {
-        const res = await getOrderDetail(row.hotel_order_id)
-        extras = { order: res.data?.order || {}, user: res.data?.user || {} }
-      } catch {
-        extras = {}
-      }
-    }
-    const confirmation = extras.order?.confirmation_num || row.confirmation_num
-    if (confirmation) {
-      try {
-        const scraped = await searchScraperOrders({ query: confirmation })
-        extras.scraper = pickScraperHit(scraped?.data, confirmation) || {}
-      } catch {
-        extras.scraper = {}
-      }
-    }
-    emailDraft.value = buildAppealEmail(row, extras)
-    emailOpen.value = true
-    await nextTick()
-    if (emailBodyEl.value) emailBodyEl.value.innerHTML = emailDraft.value.bodyHtml
-  } catch (error) {
-    showToast(error.message || '生成邮件失败', 'error')
-  } finally {
-    emailLoadingId.value = null
-  }
-}
-
-const syncEmailBody = () => {
-  if (!emailBodyEl.value) return
-  emailDraft.value = {
-    ...emailDraft.value,
-    bodyHtml: emailBodyEl.value.innerHTML,
-    body: emailBodyEl.value.innerText.replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trimEnd(),
-  }
-}
-
-const copyEmail = async () => {
-  const html = emailDraft.value.bodyHtml || emailBodyEl.value?.innerHTML || ''
-  const plain = `${emailDraft.value.subject}\n\n${emailDraft.value.body}`
-  try {
-    if (navigator.clipboard?.write && window.ClipboardItem) {
-      await navigator.clipboard.write([
-        new ClipboardItem({
-          'text/html': new Blob([`<p>${emailDraft.value.subject}</p>${html}`], { type: 'text/html' }),
-          'text/plain': new Blob([plain], { type: 'text/plain' }),
-        }),
-      ])
-    } else {
-      await navigator.clipboard.writeText(plain)
-    }
-    showToast('邮件已复制', 'success')
-  } catch {
-    showToast('复制失败，请手动选择正文', 'error')
-  }
 }
 
 onMounted(() => {
@@ -427,97 +333,5 @@ watch(() => [route.query.from, route.query.to, route.query.pending], () => {
 .status-rejected {
   background-color: #fef0f0;
   color: #f56c6c;
-}
-
-.mail-btn {
-  padding: 6px 12px;
-  border: 1px solid #d1d5db;
-  background: #fff;
-  border-radius: 4px;
-  cursor: pointer;
-  color: #1d4ed8;
-  white-space: nowrap;
-}
-
-.mail-btn:hover {
-  background: #eff6ff;
-}
-
-.email-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1100;
-  padding: 1rem;
-}
-
-.email-card {
-  width: min(720px, 100%);
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
-  padding: 20px;
-  display: grid;
-  gap: 8px;
-}
-
-.email-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-weight: 600;
-}
-
-.close-icon {
-  background: none;
-  border: none;
-  font-size: 22px;
-  color: #9ca3af;
-  cursor: pointer;
-}
-
-.email-label {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.email-subject,
-.email-body {
-  width: 100%;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  padding: 8px 10px;
-  font-size: 14px;
-  box-sizing: border-box;
-  font-family: inherit;
-}
-
-.email-body {
-  resize: vertical;
-  line-height: 1.5;
-}
-
-.email-body--rich {
-  min-height: 280px;
-  overflow: auto;
-  background: #fff;
-}
-
-.email-body--rich:focus {
-  outline: 1px solid #409eff;
-}
-
-.email-body--rich strong {
-  font-weight: 700;
-}
-
-.email-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
 }
 </style>

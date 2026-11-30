@@ -93,6 +93,42 @@ export function appealUserOf(appeal = {}) {
   return appeal.user && typeof appeal.user === 'object' ? appeal.user : {}
 }
 
+export function parseAppealImagePaths(images) {
+  if (Array.isArray(images)) {
+    return images.map((item) => String(item || '').trim()).filter(Boolean)
+  }
+  const raw = String(images ?? '').trim()
+  if (!raw) return []
+  if (raw.startsWith('data:') || /^(https?:)?\/\//i.test(raw)) return [raw]
+  if (raw.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => String(item || '').trim()).filter(Boolean)
+      }
+    } catch {
+      // Fall through to delimiter split.
+    }
+  }
+  return raw.split(/[,;|]/).map((item) => item.trim()).filter(Boolean)
+}
+
+export function resolveAppealImageUrl(path, baseUrl = '') {
+  const value = String(path || '').trim()
+  if (!value) return ''
+  if (/^(https?:)?\/\//i.test(value) || value.startsWith('data:') || value.startsWith('blob:')) {
+    return value
+  }
+  if (value.startsWith('/')) {
+    try {
+      return new URL(value, baseUrl || 'https://miniapp2.flyingkite.site').href
+    } catch {
+      return value
+    }
+  }
+  return `${baseUrl}${value}`
+}
+
 function composeLines({ group, hotel, guest, checkIn, checkOut, confirmation, exception }) {
   return [
     'Greetings,',
