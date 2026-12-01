@@ -87,10 +87,10 @@
           <tr v-if="months.length === 0"><td colspan="10">这个范围内没有订单</td></tr>
           <tr v-for="row in months" :key="row.month">
             <td>{{ row.month }}</td>
-            <td>{{ row.commission }}</td>
-            <td>{{ row.rebate }}</td>
-            <td>{{ row.payout }}</td>
-            <td>{{ row.profit }}</td>
+            <td>{{ formatAmount(row.commission) }}</td>
+            <td>{{ formatAmount(row.rebate) }}</td>
+            <td>{{ formatAmount(row.payout) }}</td>
+            <td>{{ formatAmount(row.profit) }}</td>
             <td>{{ row.orders }}</td>
             <td>{{ row.users }}</td>
             <td :title="firstOrderRateHint(row.first_order_7d)">{{ formatFirstOrderRate(row.first_order_7d) }}</td>
@@ -101,10 +101,10 @@
           <tfoot v-if="months.length">
             <tr>
               <td>区间合计</td>
-              <td>{{ formatFixed(rangeTotals.commission) }}</td>
-              <td>{{ formatFixed(rangeTotals.rebate) }}</td>
-              <td>{{ formatFixed(rangeTotals.payout) }}</td>
-              <td>{{ formatFixed(rangeTotals.profit) }}</td>
+              <td>{{ formatAmount(rangeTotals.commission) }}</td>
+              <td>{{ formatAmount(rangeTotals.rebate) }}</td>
+              <td>{{ formatAmount(rangeTotals.payout) }}</td>
+              <td>{{ formatAmount(rangeTotals.profit) }}</td>
               <td>{{ rangeTotals.orders }}</td>
               <td>{{ rangeTotals.users }}</td>
               <td :title="firstOrderRateHint(rangeTotals.first_order_7d)">{{ formatFirstOrderRate(rangeTotals.first_order_7d) }}</td>
@@ -140,6 +140,7 @@ import PieChart from '@/components/PieChart.vue'
 import TrendChart from '@/components/TrendChart.vue'
 import { firstOrderRateHint, formatFirstOrderRate } from '@/utils/firstOrderRates.js'
 import { eachMonth, lastMonths, monthEnd } from '@/utils/range.js'
+import { formatAmount } from '@/utils/formatMoney.js'
 
 const route = useRoute()
 const initial = lastMonths(6)
@@ -170,11 +171,7 @@ const emptyMonth = (month) => ({
 
 const formatRate = (rate) => `${Math.round(Number(rate) * 1000) / 10}%`
 function formatYuan(value) {
-  if (value === null || value === undefined || value === '') return '—'
-  return Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-function formatFixed(value) {
-  return Number(value || 0).toFixed(2)
+  return formatAmount(value, '—')
 }
 function sumMoney(rows) {
   return rows.reduce((acc, row) => ({

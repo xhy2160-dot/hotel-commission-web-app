@@ -1,12 +1,20 @@
 <script setup>
-import { ref, watch } from 'vue'
-import { updateAppealStatus } from '@/api/index.js'
+import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue'
+import { getOrderDetail, searchScraperOrders, updateAppealStatus } from '@/api/index.js'
 import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth.js'
+import {
+  buildAppealEmail,
+  parseAppealImagePaths,
+  pickScraperHit,
+  resolveAppealImageUrl,
+} from '@/utils/appealEmail.js'
 import { APPEAL_REPLY_TEMPLATES } from '@/utils/appealReplyTemplates.js'
 
 const { showToast } = useToast()
 const authStore = useAuthStore()
+const imgBaseUrl = getCurrentInstance()?.appContext.config.globalProperties.$imgBaseUrl
+  || 'https://miniapp2.flyingkite.site/static/images/'
 
 const props = defineProps({
   isOpen: {
@@ -25,26 +33,185 @@ const selectedStatus = ref('')
 const remarkText = ref('')
 const isSubmitting = ref(false)
 const showPreview = ref(false)
+const previewSrc = ref('')
+
+const emailLoading = ref(false)
+const emailDraft = ref({ subject: '', body: '', bodyHtml: '' })
+const emailBodyEl = ref(null)
+const copyingEmail = ref(false)
+const copyingImage = ref(false)
+let emailLoadSeq = 0
 
 const statusLabel = { 0: '待处理', 1: '已通过', 2: '已拒绝' }
+
+const imageSrcs = computed(() =>
+  parseAppealImagePaths(props.data?.images).map((path) => resolveAppealImageUrl(path, imgBaseUrl))
+)
 
 watch(
   () => [props.isOpen, props.data],
   () => {
-    if (!props.isOpen) return
+    if (!props.isOpen) {
+      emailLoadSeq += 1
+      showPreview.value = false
+      return
+    }
     const current = Number(props.data?.status)
     selectedStatus.value = current === 1 || current === 2 ? String(current) : ''
     remarkText.value = props.data?.reply_content || ''
+    loadEmailDraft()
   },
   { immediate: true, deep: true }
 )
 
-const openImagePreview = () => {
+const openImagePreview = (src) => {
+  previewSrc.value = src
   showPreview.value = true
 }
 
 const closePreview = () => {
   showPreview.value = false
+}
+
+const loadEmailDraft = async () => {
+  const seq = ++emailLoadSeq
+  const row = props.data || {}
+  emailLoading.value = true
+  try {
+    let extras = {}
+    if (row.hotel_order_id) {
+      try {
+        const res = await getOrderDetail(row.hotel_order_id)
+        extras = { order: res.data?.order || {}, user: res.data?.user || {} }
+      } catch {
+        extras = {}
+      }
+    }
+    const confirmation = extras.order?.confirmation_num || row.confirmation_num
+    if (confirmation) {
+      try {
+        const scraped = await searchScraperOrders({ query: confirmation })
+        extras.scraper = pickScraperHit(scraped?.data, confirmation) || {}
+      } catch {
+        extras.scraper = {}
+      }
+    }
+    if (seq !== emailLoadSeq) return
+    emailDraft.value = buildAppealEmail(row, extras)
+    await nextTick()
+    if (seq !== emailLoadSeq) return
+    if (emailBodyEl.value) emailBodyEl.value.innerHTML = emailDraft.value.bodyHtml
+  } catch (error) {
+    if (seq !== emailLoadSeq) return
+    showToast(error.message || '生成邮件失败', 'error')
+  } finally {
+    if (seq === emailLoadSeq) emailLoading.value = false
+  }
+}
+
+const syncEmailBody = () => {
+  if (!emailBodyEl.value) return
+  emailDraft.value = {
+    ...emailDraft.value,
+    bodyHtml: emailBodyEl.value.innerHTML,
+    body: emailBodyEl.value.innerText.replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trimEnd(),
+  }
+}
+
+const copyEmailDraft = async () => {
+  if (copyingEmail.value) return
+  syncEmailBody()
+  const html = emailDraft.value.bodyHtml || emailBodyEl.value?.innerHTML || ''
+  const plain = `${emailDraft.value.subject}\n\n${emailDraft.value.body}`
+  copyingEmail.value = true
+  try {
+    if (navigator.clipboard?.write && window.ClipboardItem) {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/html': new Blob([`<p>${emailDraft.value.subject}</p>${html}`], { type: 'text/html' }),
+          'text/plain': new Blob([plain], { type: 'text/plain' }),
+        }),
+      ])
+    } else {
+      await navigator.clipboard.writeText(plain)
+    }
+    showToast('邮件草稿已复制', 'success')
+  } catch {
+    showToast('复制失败，请手动选择正文', 'error')
+  } finally {
+    copyingEmail.value = false
+  }
+}
+
+const canvasFromImage = async (img) => {
+  if (!img || !img.naturalWidth) throw new Error('截图尚未加载')
+  const canvas = document.createElement('canvas')
+  canvas.width = img.naturalWidth
+  canvas.height = img.naturalHeight
+  canvas.getContext('2d').drawImage(img, 0, 0)
+  return await new Promise((resolve, reject) => {
+    canvas.toBlob((png) => (png ? resolve(png) : reject(new Error('无法读取截图'))), 'image/png')
+  })
+}
+
+const displayedProofImg = () => document.querySelector('.popover-card .screenshot-list img')
+
+const pngFromUrl = async (url) => {
+  const displayed = displayedProofImg()
+  if (displayed && displayed.complete && displayed.naturalWidth) {
+    try {
+      return await canvasFromImage(displayed)
+    } catch {
+      // Fall through to fetch if the on-screen image is tainted.
+    }
+  }
+  const res = await fetch(url)
+  if (!res.ok) throw new Error('截图下载失败')
+  const blob = await res.blob()
+  try {
+    const bitmap = await createImageBitmap(blob)
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    canvas.getContext('2d').drawImage(bitmap, 0, 0)
+    return await new Promise((resolve, reject) => {
+      canvas.toBlob((png) => (png ? resolve(png) : reject(new Error('无法转换截图'))), 'image/png')
+    })
+  } catch {
+    const img = new Image()
+    img.src = URL.createObjectURL(blob)
+    await new Promise((resolve, reject) => {
+      img.onload = resolve
+      img.onerror = () => reject(new Error('截图加载失败'))
+    })
+    try {
+      return await canvasFromImage(img)
+    } finally {
+      URL.revokeObjectURL(img.src)
+    }
+  }
+}
+
+const copyScreenshot = async (src) => {
+  if (copyingImage.value) return
+  const url = src || imageSrcs.value[0]
+  if (!url) {
+    showToast('没有客人提供的订单截图', 'error')
+    return
+  }
+  copyingImage.value = true
+  try {
+    if (!navigator.clipboard?.write || !window.ClipboardItem) {
+      throw new Error('当前浏览器不支持复制图片')
+    }
+    const png = await pngFromUrl(url)
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
+    showToast('截图已复制', 'success')
+  } catch {
+    showToast('复制截图失败，请点击图片后手动复制', 'error')
+  } finally {
+    copyingImage.value = false
+  }
 }
 
 const handleSave = async () => {
@@ -103,9 +270,25 @@ const applyReplyTemplate = (item) => {
             <span class="label">订单号:</span>
             <span class="value font-mono">{{ data.order?.confirmation_num || data.confirmation_num || '-' }}</span>
           </div>
-          <div class="detail-row" @click="openImagePreview">
+          <div class="detail-row screenshot-row">
             <span class="label">截图:</span>
-            <img v-if="data.images" alt="order proof" :src="$imgBaseUrl+data.images">
+            <div v-if="imageSrcs.length" class="screenshot-list">
+              <img
+                  v-for="src in imageSrcs"
+                  :key="src"
+                  alt="order proof"
+                  :src="src"
+                  @click="openImagePreview(src)"
+              >
+              <button
+                  type="button"
+                  class="btn btn-ghost"
+                  :disabled="copyingImage"
+                  @click="copyScreenshot()"
+              >
+                {{ copyingImage ? '复制中...' : '复制截图' }}
+              </button>
+            </div>
             <span v-else class="value">-</span>
           </div>
           <div class="detail-row">
@@ -154,6 +337,45 @@ const applyReplyTemplate = (item) => {
               </button>
             </div>
           </div>
+
+          <div class="email-section">
+            <div class="email-section-head">
+              <span class="section-label">酒店申诉邮件</span>
+              <span v-if="emailLoading" class="email-hint">生成中...</span>
+            </div>
+            <label class="email-label" for="appeal-email-subject">主题</label>
+            <input
+                id="appeal-email-subject"
+                v-model="emailDraft.subject"
+                class="email-subject"
+                :disabled="emailLoading"
+            />
+            <label class="email-label">正文（加粗斜体下划线为需手填）</label>
+            <div
+                ref="emailBodyEl"
+                class="email-body email-body--rich"
+                contenteditable="true"
+                @input="syncEmailBody"
+            />
+            <div class="email-actions">
+              <button
+                  type="button"
+                  class="btn btn-ghost"
+                  :disabled="emailLoading || copyingEmail"
+                  @click="copyEmailDraft"
+              >
+                {{ copyingEmail ? '复制中...' : '复制邮件草稿' }}
+              </button>
+              <button
+                  type="button"
+                  class="btn btn-ghost"
+                  :disabled="copyingImage || !imageSrcs.length"
+                  @click="copyScreenshot()"
+              >
+                {{ copyingImage ? '复制中...' : '复制截图' }}
+              </button>
+            </div>
+          </div>
         </div>
 
         <div class="popover-footer">
@@ -172,7 +394,7 @@ const applyReplyTemplate = (item) => {
         @click="closePreview"
     >
       <img
-          :src="$imgBaseUrl + data.images"
+          :src="previewSrc"
           alt="order proof full size"
           class="image-preview-full"
           @click.stop
@@ -201,10 +423,13 @@ const applyReplyTemplate = (item) => {
 .popover-card {
   background: #ffffff;
   width: 100%;
-  max-width: 420px;
+  max-width: 720px;
+  max-height: 90vh;
   border-radius: 10px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .popover-header {
@@ -240,6 +465,7 @@ const applyReplyTemplate = (item) => {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  overflow: auto;
 }
 
 .detail-row {
@@ -257,10 +483,27 @@ const applyReplyTemplate = (item) => {
   font-weight: 500;
   color: #111827;
 }
-.detail-row img{
+
+.screenshot-row {
+  align-items: flex-start;
+}
+
+.screenshot-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.screenshot-list img {
   height: 100px;
   width: 100px;
+  object-fit: cover;
+  cursor: zoom-in;
+  border-radius: 4px;
 }
+
 .font-mono {
   font-family: monospace;
 }
@@ -376,6 +619,60 @@ const applyReplyTemplate = (item) => {
   color: #9ca3af;
 }
 
+.email-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 0.5rem;
+  border-top: 1px solid #f0f0f0;
+}
+
+.email-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.email-hint {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.email-label {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.email-subject,
+.email-body {
+  width: 100%;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 14px;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.email-body--rich {
+  min-height: 220px;
+  overflow: auto;
+  background: #fff;
+  line-height: 1.5;
+}
+
+.email-body--rich:focus {
+  outline: 1px solid #409eff;
+}
+
+.email-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .popover-footer {
   display: flex;
   justify-content: flex-end;
@@ -418,16 +715,14 @@ const applyReplyTemplate = (item) => {
   background-color: #1d4ed8;
 }
 
-.preview-img {
-  cursor: zoom-in;
-  max-width: 100px;
-  height: auto;
-  border-radius: 4px;
-  transition: opacity 0.2s;
+.btn-ghost {
+  background: #fff;
+  border-color: #d1d5db;
+  color: #1d4ed8;
 }
 
-.preview-img:hover {
-  opacity: 0.85;
+.btn-ghost:hover:not(:disabled) {
+  background: #eff6ff;
 }
 
 .image-preview-overlay {
@@ -448,5 +743,17 @@ const applyReplyTemplate = (item) => {
   cursor: default;
   border-radius: 4px;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+}
+
+.close-btn {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-size: 28px;
+  cursor: pointer;
+  line-height: 1;
 }
 </style>

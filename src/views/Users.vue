@@ -81,7 +81,7 @@ const columns = [
   { key: 'inviter_id', label: '邀请人ID' },
   { key: 'status', label: '状态' },
   { key: 'order_count', label: '累计订单' },
-  { key: 'rebate_sum', label: '累计返现(¥)' }
+  { key: 'rebate_sum', label: '累计返现(¥)', format: 'money' }
 ]
 
 const formatRate = (rate) => {

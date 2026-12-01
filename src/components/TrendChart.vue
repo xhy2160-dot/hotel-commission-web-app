@@ -120,8 +120,8 @@ function formatTick(value) {
     const wan = value / 10000
     return `${Number.isInteger(wan) ? wan : wan.toFixed(1)}万`
   }
-  if (Number.isInteger(value)) return String(value)
-  return value.toFixed(1)
+  if (Number.isInteger(value)) return value.toLocaleString('zh-CN')
+  return (Math.round(value * 10) / 10).toLocaleString('zh-CN')
 }
 
 function formatLabel(label) {

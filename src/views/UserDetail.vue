@@ -16,7 +16,7 @@
           <div><span>当前返现比例</span><strong>{{ formatRate(user.rebate_rate) }}</strong></div>
           <div><span>邀请人</span><strong>{{ inviterText }}</strong></div>
           <div><span>累计订单</span><strong>{{ user.order_count }}</strong></div>
-          <div><span>累计返现</span><strong>¥{{ user.rebate_sum }}</strong></div>
+          <div><span>累计返现</span><strong>¥{{ formatAmount(user.rebate_sum) }}</strong></div>
         </div>
         <form class="edit" @submit.prevent="save">
           <label>
@@ -50,7 +50,7 @@
             <td>{{ order.hotel_name_cn }}</td>
             <td>{{ formatRowTime(order, ['submitted_at', 'created_at', 'createdAt', 'create_time']) || '-' }}</td>
             <td>{{ statusText(order.status) }}</td>
-            <td>{{ order.amount }}</td>
+            <td>{{ formatAmount(order.amount) }}</td>
           </tr>
           </tbody>
         </table>
@@ -65,7 +65,7 @@
             <td><router-link :to="`/user-orders/${order.id}`">{{ order.order_no }}</router-link></td>
             <td>{{ order.confirmation_num }}</td>
             <td>{{ formatRate(order.rebate_rate) }}</td>
-            <td>¥{{ order.amount }}</td>
+            <td>¥{{ formatAmount(order.amount) }}</td>
             <td>{{ order.calculated_at || '-' }}</td>
           </tr>
           </tbody>
@@ -80,7 +80,7 @@
           <tr v-for="item in withdrawals" :key="item.channel + item.id">
             <td>{{ item.channel === 'zelle' ? 'Zelle' : '微信' }}</td>
             <td>{{ item.withdraw_no || item.out_bill_no }}</td>
-            <td>¥{{ item.amount }}</td>
+            <td>¥{{ formatAmount(item.amount) }}</td>
             <td>{{ withdrawStatus(item) }}</td>
             <td><router-link to="/withdrawals">去出款页</router-link></td>
           </tr>
@@ -115,6 +115,7 @@ import { getAdminUserDetail, updateAdminUser } from '@/api/index.js'
 import { useToast } from '@/composables/useToast.js'
 import { formatRowTime } from '@/utils/formatDate.js'
 import { attachCurrentVip } from '@/utils/vipRate.js'
+import { formatAmount } from '@/utils/formatMoney.js'
 
 const route = useRoute()
 const { showToast } = useToast()

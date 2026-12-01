@@ -1,7 +1,7 @@
 <template>
   <div class="orders-page">
     <header class="page-header">
-      <h2>返现订单</h2>
+      <h2>酒店订单</h2>
     </header>
     <p v-if="route.query.cashback === '1'" class="filter-note">当前显示可返现和已返现的用户订单。</p>
 
@@ -90,7 +90,7 @@ const loading = ref(false)
 const columns = ref([
   "id",
   "user_id",
-  "amount",
+  { key: "amount", label: "amount", format: "money" },
   "check_in_date",
   "check_out_date",
   "confirmation_num",

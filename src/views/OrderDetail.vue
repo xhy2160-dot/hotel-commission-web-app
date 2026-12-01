@@ -18,14 +18,14 @@
           <div><span>订单来源</span><strong>{{ order.source || '-' }}</strong></div>
           <div><span>提交时间</span><strong>{{ submittedAt || '-' }}</strong></div>
           <div><span>当前会员</span><strong>{{ user?.vip_name || '-' }}（{{ formatRate(user?.rebate_rate) }}）</strong></div>
-          <div><span>人民币应返</span><strong>¥{{ order.amount }}</strong></div>
+          <div><span>人民币应返</span><strong>¥{{ formatAmount(order.amount) }}</strong></div>
         </div>
       </section>
 
       <section class="panel">
         <h3>返现计算</h3>
         <p v-if="!order.has_snapshot" class="hint">
-          这笔订单入账时没有留下佣金明细，只保留当时写入的返现金额 ¥{{ order.amount }}。不会用今天的汇率或会员比例重算。
+          这笔订单入账时没有留下佣金明细，只保留当时写入的返现金额 ¥{{ formatAmount(order.amount) }}。不会用今天的汇率或会员比例重算。
         </p>
         <template v-else>
           <p>计算时间：{{ order.calculated_at || '-' }}。当时返现比例：{{ formatRate(order.rebate_rate) }}。</p>
@@ -36,15 +36,15 @@
             <tbody>
             <tr v-for="(line, index) in order.calc_lines" :key="index">
               <td>{{ line.source }}</td>
-              <td>{{ line.amount }}</td>
+              <td>{{ formatAmount(line.amount) }}</td>
               <td>{{ line.currency }}</td>
               <td>{{ line.fx_rate }}</td>
-              <td>{{ line.cny }}</td>
+              <td>{{ formatAmount(line.cny) }}</td>
             </tr>
             </tbody>
           </table>
           <p class="formula">
-            人民币应返 = 人民币佣金合计 ¥{{ order.commission_cny }} × 当时返现比例 {{ formatRate(order.rebate_rate) }} = ¥{{ order.amount }}
+            人民币应返 = 人民币佣金合计 ¥{{ formatAmount(order.commission_cny) }} × 当时返现比例 {{ formatRate(order.rebate_rate) }} = ¥{{ formatAmount(order.amount) }}
           </p>
           <p class="hint">汇率是入账时 1 人民币可兑换的外币数量。人民币佣金 = 原币金额 ÷ 汇率。之后会员等级或汇率变化，不会改写这笔金额。当前会员等级只显示在上方，不参与这笔计算。</p>
         </template>
@@ -68,6 +68,7 @@ import { getOrderDetail, getVipLevels } from '@/api/index.js'
 import { useToast } from '@/composables/useToast.js'
 import { formatRowTime } from '@/utils/formatDate.js'
 import { attachCurrentVip, readVipLevels } from '@/utils/vipRate.js'
+import { formatAmount } from '@/utils/formatMoney.js'
 
 const route = useRoute()
 const { showToast } = useToast()
