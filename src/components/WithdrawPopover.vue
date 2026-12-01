@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import {updateWithdrawalStatus} from '@/api/index.js'
 import { useToast } from '@/composables/useToast';
+import { formatAmount } from '@/utils/formatMoney.js'
 const { showToast } = useToast();
 import { useAuthStore } from '@/stores/auth.js'
 const authStore = useAuthStore()
@@ -89,7 +90,7 @@ const handleClose = () => {
 
           <div class="detail-row">
             <span class="label">金额:</span>
-            <span class="value amount">¥{{ data.amount }}</span>
+            <span class="value amount">¥{{ formatAmount(data.amount) }}</span>
           </div>
 
           <!-- QR Code Display -->

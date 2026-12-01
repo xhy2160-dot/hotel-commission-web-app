@@ -57,7 +57,7 @@
           <span v-else>{{ row.confirmation_num || '-' }}</span>
         </template>
         <template #[`cell(amount)`]="{ value }">
-          {{ value === '-' || value === '' || value == null ? '-' : `¥${value}` }}
+          {{ value === '-' || value === '' || value == null ? '-' : `¥${formatAmount(value)}` }}
         </template>
         <template #[`cell(status)`]="{ row }">
           <span class="status-badge" :class="getStatusClass(row.status)">
@@ -80,6 +80,7 @@ import { inDayRange, parseTime } from '@/utils/range.js'
 import { formatLocalISO, formatLocalTime } from '@/utils/formatDate.js'
 import { downloadExcel, exportFileName } from '@/utils/exportExcel.js'
 import { useToast } from '@/composables/useToast.js'
+import { formatAmount } from '@/utils/formatMoney.js'
 
 const route = useRoute()
 const { showToast } = useToast()

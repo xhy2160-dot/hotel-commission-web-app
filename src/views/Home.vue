@@ -111,6 +111,7 @@ import { useAuthStore } from '@/stores/auth.js'
 import { getAlipayMerchantBalance, getBusinessStats, getDashboard, getDashboardSeries, getFirstOrderRates, getWechatMerchantBalance } from '@/api/index.js'
 import { formatFirstOrderRate, firstOrderRateHint } from '@/utils/firstOrderRates.js'
 import { rangeBounds } from '@/utils/range.js'
+import { formatAmount } from '@/utils/formatMoney.js'
 
 const authStore = useAuthStore()
 const userName = authStore.user?.nickname
@@ -191,8 +192,7 @@ const growth = computed(() => [
   { label: '累计订单', value: counts.value.totals.orders, to: '/user-orders', spark: spark(points.value, 'orders_cum') },
 ])
 function formatYuan(value) {
-  if (value === null || value === undefined || value === '') return '—'
-  return Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return formatAmount(value, '—')
 }
 
 function sumCommission(res) {

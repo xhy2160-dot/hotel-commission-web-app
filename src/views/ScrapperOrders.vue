@@ -91,7 +91,7 @@ const onyxColumns =[
   {key:'guest_last_name',label:'客人姓'},
   {key:'arrival_date',label:'入住'},
   {key:'departure_date',label:'离店'},
-  {key:'commission_amount',label:'金额'},
+  {key:'commission_amount',label:'金额',format:'money'},
   {key:'commission_currency',label:'币种'},
   {key:'commission_status',label:'佣金状态'},
   {key:'createdAt',label:'爬取'}]
@@ -106,9 +106,9 @@ const tacColumns = [
   { key: "arrival", label: "入住" },
   { key: "departure", label: "离店" },
   { key: "txn", label: "佣金状态" },
-  { key: "payment_amt", label: "应付佣金" },
+  { key: "payment_amt", label: "应付佣金", format: "money" },
   { key: "payment_curr", label: "应付币种" },
-  { key: "paid_amt", label: "实付佣金" },
+  { key: "paid_amt", label: "实付佣金", format: "money" },
   { key: "paid_curr", label: "实付币种" },
   { key: "createdAt", label: "创建时间" },
 ]

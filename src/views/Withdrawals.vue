@@ -72,11 +72,11 @@
           <div v-if="row.order_lines?.length" class="alloc">
             <div v-for="line in row.order_lines" :key="line.order_id">
               <router-link class="order-link" :to="`/user-orders/${line.order_id}`">{{ line.order_no }}</router-link>
-              <span> ¥{{ Number(line.amount).toFixed(2) }}</span>
+              <span> ¥{{ formatAmount(line.amount) }}</span>
             </div>
-            <div v-if="row.order_unallocated > 0" class="alloc-gap">未匹配 ¥{{ Number(row.order_unallocated).toFixed(2) }}</div>
+            <div v-if="row.order_unallocated > 0" class="alloc-gap">未匹配 ¥{{ formatAmount(row.order_unallocated) }}</div>
           </div>
-          <span v-else-if="row.order_unallocated > 0" class="alloc-gap">未匹配 ¥{{ Number(row.order_unallocated).toFixed(2) }}</span>
+          <span v-else-if="row.order_unallocated > 0" class="alloc-gap">未匹配 ¥{{ formatAmount(row.order_unallocated) }}</span>
           <span v-else>-</span>
         </template>
 
@@ -97,6 +97,7 @@ import { useToast } from '@/composables/useToast';
 const { showToast } = useToast();
 import { downloadExcel, exportFileName } from '@/utils/exportExcel.js'
 import { allocateWithdrawalsFifo, withdrawalKey } from '@/utils/withdrawAllocation.js'
+import { formatAmount } from '@/utils/formatMoney.js'
 
 
 
@@ -142,7 +143,7 @@ const alipayColumns = ref([
   { key: "user_id", label: "用户ID" },
   { key: "real_name", label: "姓名" },
   { key: "payee_account", label: "账号" },
-  { key: "amount", label: "提现金额 (¥)" },
+  { key: "amount", label: "提现金额 (¥)", format: "money" },
   { key: "order_alloc_text", label: "关联订单" },
   { key: "status", label: "状态" },
   { key: "created_at", label: "申请时间" },
@@ -153,7 +154,7 @@ const wechatColumns = ref([
   { key: "out_bill_no", label: "ID" },
   { key: "user_id", label: "用户ID" },
   { key: "real_name", label: "姓名" },
-  { key: "amount", label: "提现金额 (¥)" },
+  { key: "amount", label: "提现金额 (¥)", format: "money" },
   { key: "order_alloc_text", label: "关联订单" },
   { key: "status", label: "状态" },
   { key: "created_at", label: "申请时间" },

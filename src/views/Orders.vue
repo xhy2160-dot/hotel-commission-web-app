@@ -90,7 +90,7 @@ const loading = ref(false)
 const columns = ref([
   "id",
   "user_id",
-  "amount",
+  { key: "amount", label: "amount", format: "money" },
   "check_in_date",
   "check_out_date",
   "confirmation_num",

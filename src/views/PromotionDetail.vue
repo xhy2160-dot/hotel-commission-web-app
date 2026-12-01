@@ -12,7 +12,7 @@
           <div><span>开始</span><strong>{{ formatBeijing(row.start_at) }}</strong></div>
           <div><span>结束</span><strong>{{ formatBeijing(row.end_at) }}</strong></div>
           <div><span>持续</span><strong>{{ row.duration_days }} 天</strong></div>
-          <div><span>花费</span><strong>¥{{ Number(row.amount).toFixed(2) }}</strong></div>
+          <div><span>花费</span><strong>¥{{ formatAmount(row.amount) }}</strong></div>
           <div><span>评分</span><strong>{{ row.score }} {{ row.score_label }}</strong></div>
         </div>
         <p v-if="row.note" class="note">{{ row.note }}</p>
@@ -75,6 +75,7 @@ import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { getPromotionDetail } from '@/api/index.js'
 import { useToast } from '@/composables/useToast.js'
 import { formatBeijing, formatCost } from '@/utils/promoMetrics.js'
+import { formatAmount } from '@/utils/formatMoney.js'
 
 const route = useRoute()
 const { showToast } = useToast()

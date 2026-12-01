@@ -1,3 +1,5 @@
+import { formatAmount } from '@/utils/formatMoney.js'
+
 export const PROMO_PLATFORMS = [
   '微信朋友圈',
   '微信视频号',
@@ -139,5 +141,5 @@ export function buildPromoMetrics({
 
 export function formatCost(value) {
   if (value === null || value === undefined) return '—'
-  return `¥${Number(value).toFixed(2)}`
+  return `¥${formatAmount(value)}`
 }

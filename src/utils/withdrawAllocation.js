@@ -1,3 +1,5 @@
+import { formatAmount } from '@/utils/formatMoney.js'
+
 export function money(value) {
   const n = Number(value)
   if (!Number.isFinite(n)) return 0
@@ -95,7 +97,7 @@ export function emptyAllocation() {
 }
 
 export function formatAllocation(lines, unallocated = 0) {
-  const text = lines.map((line) => `${line.order_no} ¥${money(line.amount).toFixed(2)}`).join('；')
+  const text = lines.map((line) => `${line.order_no} ¥${formatAmount(line.amount)}`).join('；')
   const nos = lines
     .flatMap((line) => [line.confirmation_num, line.match_order_no, line.order_no, line.order_id])
     .map((value) => String(value || '').trim())
@@ -105,7 +107,7 @@ export function formatAllocation(lines, unallocated = 0) {
   return {
     lines,
     unallocated: gap,
-    text: gap > 0 ? `${text}${text ? '；' : ''}未匹配 ¥${gap.toFixed(2)}` : text,
+    text: gap > 0 ? `${text}${text ? '；' : ''}未匹配 ¥${formatAmount(gap)}` : text,
     nos,
   }
 }

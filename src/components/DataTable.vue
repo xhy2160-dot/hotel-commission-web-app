@@ -29,7 +29,7 @@
           <td v-for="col in normalizedColumns" :key="col.key">
             <!-- Dynamic Named Slot by column key -->
             <slot :name="`cell(${col.key})`" :row="row" :value="row[col.key]">
-              {{ formatCell(row[col.key]) }}
+              {{ formatCell(row[col.key], col) }}
             </slot>
           </td>
           <td v-if="props.enableAction && row.actionable"><button class="page-btn" @click="emit('action_btn_click',row)" >办理</button></td>
@@ -79,6 +79,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { formatAmount } from '@/utils/formatMoney.js'
 
 const props = defineProps({
   data: {
@@ -117,6 +118,7 @@ const normalizedColumns = computed(() => {
       label: col.label || col.key,
       sortable: col.sortable !== false && col.key !== 'action',
       sortKey: col.sortKey || col.key,
+      format: col.format,
     }
   })
 })
@@ -124,7 +126,8 @@ const normalizedColumns = computed(() => {
 const sortKey = ref('')
 const sortDir = ref('asc')
 
-const formatCell = (value) => {
+const formatCell = (value, col) => {
+  if (col?.format === 'money') return formatAmount(value)
   if (value === null || value === undefined || value === '') return '-'
   if (typeof value === 'object') {
     return value.nickname || value.name || value.label || value.title || '-'
