@@ -187,6 +187,7 @@ const selectGroup = (id) => {
 
 const onGroupChange = () => {
   brand.value = ''
+  load()
 }
 
 const openBrand = (name) => {

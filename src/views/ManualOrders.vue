@@ -95,9 +95,9 @@ const submitOrder = async () => {
     await fetchRecenterManualOrders() // 刷新最近订单列表
     showToast('保存成功', 'success')
   } catch (error) {
-    console.log(error)
     console.error('提交订单失败:', error)
-    showToast('保存失败:'+error?.response?.data?.message || '保存失败，请重试', 'error')
+    const detail = error?.response?.data?.message || error?.message
+    showToast(detail ? `保存失败：${detail}` : '保存失败，请重试', 'error')
   }
 }
 
