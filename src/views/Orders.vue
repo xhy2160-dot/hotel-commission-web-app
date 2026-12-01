@@ -53,7 +53,7 @@
         <template #[`cell(user_id)`]="{ row }">
           <router-link class="order-link" :to="`/users/${row.user_id}`">{{ row.user_id }}</router-link>
         </template>
-        <template #[`cell(confirmation_num)`]="{ row }"><div @click="searchScraperOrder(row.confirmation_num)"><span :style="{ color: '#0000FF', cursor:'pointer',textDecoration: 'underline' }">{{ row.confirmation_num }}</span></div><div v-if="row.manual_bind" @click="searchScraperOrder(row.manual_bind)" class="manual-bind" :style="{ color: '#0000FF', cursor:'pointer',textDecoration: 'underline' }">手动绑定：{{ row.manual_bind }}</div>
+        <template #[`cell(confirmation_num)`]="{ row }"><div @click="searchScraperOrder(row.confirmation_num)"><span :style="{ color: '#0000FF', cursor:'pointer',textDecoration: 'underline' }">{{ row.confirmation_num }}</span></div><div v-for="bind in parseManualBinds(row.manual_bind)" :key="bind" @click="searchScraperOrder(bind)" class="manual-bind" :style="{ color: '#0000FF', cursor:'pointer',textDecoration: 'underline' }">手动绑定：{{ bind }}</div>
         </template>
         <template #[`cell(status)`]="{ row }"> <span :style="{ color: statusMap[String(row.status)]?.color || '#000' }" > {{ statusMap[String(row.status)]?.label || '未知' }} </span> </template>
       </DataTable>
@@ -167,6 +167,8 @@ const clearSearch = async () => {
 
 const scraperOrders = ref(null)
 const JSONPopoverOpen = ref(false)
+
+const parseManualBinds = (value) => String(value || '').split(',').map((item) => item.trim()).filter(Boolean)
 
 const searchScraperOrder = async (confirmNo) => {
   if (!confirmNo) return;

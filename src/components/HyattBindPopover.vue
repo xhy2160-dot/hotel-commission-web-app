@@ -39,6 +39,7 @@
                   placeholder="请输入客户提交订单号"
                   @keyup.enter="handleSubmit"
               />
+              <span class="field-hint">同一客户订单可绑定多个爬虫订单，返现将合并计算。</span>
             </label>
           </div>
 
@@ -177,6 +178,7 @@ const handleSubmit = async () => {
   font-size: 0.9rem;
   box-sizing: border-box;
 }
+.field-hint { display: block; margin-top: 6px; font-size: 12px; color: #6b7280; }
 .field-input:focus {
   outline: none;
   border-color: #3b82f6;

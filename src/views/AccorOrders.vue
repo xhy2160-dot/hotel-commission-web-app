@@ -172,9 +172,8 @@ const openBind = (row) => {
   bindOpen.value = true
 }
 
-const onBindSaved = ({ id, customer_order_no }) => {
-  const row = data.value.find((item) => item.id === id)
-  if (row) row.bound_order_no = customer_order_no
+const onBindSaved = async () => {
+  await fetchOrders()
 }
 
 onMounted(() => {

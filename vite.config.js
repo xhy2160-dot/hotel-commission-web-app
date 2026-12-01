@@ -26,7 +26,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/webapp': {
-        target: 'https://miniapp2.flyingkite.site',
+        target: process.env.VITE_PROXY_TARGET || 'https://miniapp2.flyingkite.site', // LOCAL AUDIT: set VITE_PROXY_TARGET=http://127.0.0.1:3000 to use the local backend
         changeOrigin: true,
         secure: true,
         configure(proxy) {
