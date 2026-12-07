@@ -131,13 +131,12 @@ const form = reactive({ vip_id: '', status: 'active' })
 
 const statusMap = { 0: '已提交', 1: '可返现', 2: '已返现', 3: '可申诉', 4: '已提交申诉', 5: '关闭' }
 const statusText = (status) => statusMap[status] || status
-const CHANNEL_LABEL = { wechat: '微信', alipay: '支付宝', zelle: 'Zelle' }
+const CHANNEL_LABEL = { wechat: '微信', alipay: '支付宝' }
+const isPayoutChannel = (channel) => channel === 'wechat' || channel === 'alipay'
 const channelLabel = (channel) => CHANNEL_LABEL[channel] || channel || '-'
 const withdrawStatus = (item) => {
-  const zelle = { 0: '待审核', 1: '审核通过', 2: '审核拒绝', 3: '打款中', 4: '打款成功', 5: '打款失败' }
   const payout = { '-1': '失败', 0: '已提交', 1: '出款中', 2: '已出款', 3: '等待用户确认' }
-  const map = item.channel === 'zelle' ? zelle : payout
-  return map[item.status] ?? map[String(item.status)] ?? item.status
+  return payout[item.status] ?? payout[String(item.status)] ?? item.status
 }
 const formatRate = (rate) => {
   if (rate === null || rate === undefined || rate === '') return '-'
@@ -161,7 +160,7 @@ const load = async () => {
     }, vipLevels.value)
     orders.value = data.orders || []
     rebates.value = data.rebates || []
-    withdrawals.value = data.withdrawals || []
+    withdrawals.value = (data.withdrawals || []).filter((item) => isPayoutChannel(item.channel))
     appeals.value = data.appeals || []
     form.vip_id = data.user.vip_id
     form.status = data.user.status || 'active'

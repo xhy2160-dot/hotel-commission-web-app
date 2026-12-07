@@ -81,11 +81,11 @@ const handleClose = () => {
 
           <div class="detail-row">
             <span class="label">姓名:</span>
-            <span class="value">{{ data.zelle_name }}</span>
+            <span class="value">{{ data.real_name }}</span>
           </div>
           <div class="detail-row">
-            <span class="label">邮箱:</span>
-            <span class="value">{{ data.zelle_phone }}</span>
+            <span class="label">账号:</span>
+            <span class="value">{{ data.payee_account || data.out_bill_no || data.out_biz_no }}</span>
           </div>
 
           <div class="detail-row">
@@ -95,7 +95,7 @@ const handleClose = () => {
 
           <!-- QR Code Display -->
           <div class="qr-container">
-          <img alt="zell Qr code" :src="$imgBaseUrl+data.alipay_img">
+          <img alt="收款码" :src="$imgBaseUrl+data.alipay_img">
             <span class="qr-hint">扫码进行审核</span>
           </div>
 

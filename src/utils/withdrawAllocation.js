@@ -13,10 +13,8 @@ export function isEligibleOrder(order) {
 export function consumesWithdrawal(item) {
   const channel = item?.channel || item?.type
   const status = Number(item?.status)
-  if (channel === 'wechat') return status !== -1
-  if (channel === 'alipay') return status !== -1
-  if (channel === 'zelle') return status !== 2 && status !== 5
-  return status !== -1 && status !== 2 && status !== 5
+  if (channel === 'wechat' || channel === 'alipay') return status !== -1
+  return false
 }
 
 export function orderCreditTime(order) {
