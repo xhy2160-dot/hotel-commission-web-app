@@ -1,8 +1,7 @@
 import axios from 'axios'
 
-// const baseURL = 'https://miniapp2.flyingkite.site/webapp'
-// const baseURL = '/webapp'
-const baseURL = 'http://localhost:3000/webapp'
+// Same-origin /webapp in production. Local backend: VITE_API_BASE=http://localhost:3000/webapp
+const baseURL = import.meta.env.VITE_API_BASE || '/webapp'
 
 // 1. Create Axios Instance (Removed fixed Content-Type)
 const http = axios.create({
