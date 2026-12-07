@@ -78,7 +78,7 @@
           <thead><tr><th>渠道</th><th>单号</th><th>金额</th><th>状态</th><th></th></tr></thead>
           <tbody>
           <tr v-for="item in withdrawals" :key="item.channel + item.id">
-            <td>{{ item.channel === 'zelle' ? 'Zelle' : '微信' }}</td>
+            <td>{{ channelLabel(item.channel) }}</td>
             <td>{{ item.withdraw_no || item.out_bill_no }}</td>
             <td>¥{{ formatAmount(item.amount) }}</td>
             <td>{{ withdrawStatus(item) }}</td>
@@ -131,11 +131,13 @@ const form = reactive({ vip_id: '', status: 'active' })
 
 const statusMap = { 0: '已提交', 1: '可返现', 2: '已返现', 3: '可申诉', 4: '已提交申诉', 5: '关闭' }
 const statusText = (status) => statusMap[status] || status
+const CHANNEL_LABEL = { wechat: '微信', alipay: '支付宝', zelle: 'Zelle' }
+const channelLabel = (channel) => CHANNEL_LABEL[channel] || channel || '-'
 const withdrawStatus = (item) => {
   const zelle = { 0: '待审核', 1: '审核通过', 2: '审核拒绝', 3: '打款中', 4: '打款成功', 5: '打款失败' }
-  const wechat = { '-1': '失败', 0: '已提交', 1: '出款中', 2: '已出款', 3: '等待用户确认' }
-  const map = item.channel === 'zelle' ? zelle : wechat
-  return map[item.status] || item.status
+  const payout = { '-1': '失败', 0: '已提交', 1: '出款中', 2: '已出款', 3: '等待用户确认' }
+  const map = item.channel === 'zelle' ? zelle : payout
+  return map[item.status] ?? map[String(item.status)] ?? item.status
 }
 const formatRate = (rate) => {
   if (rate === null || rate === undefined || rate === '') return '-'
