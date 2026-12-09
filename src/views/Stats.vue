@@ -115,7 +115,7 @@
         </table>
       </div>
       <h3 class="section-title">月度老客订单及留存分析</h3>
-      <p class="hint">老客是首次有效订单早于当月的用户。首单月内全部订单计为新客，次月起才计为老客。关闭和已删除订单不计入，订单号去重。首单月份按全量历史计算，不受上方日期筛选影响。未结束月份的日均按已统计天数计算。</p>
+      <p class="hint">当月首次下单=新客，上月或之前下过单=老客，关闭和已删除订单不计入，未结束月份的日均按已过天数计算</p>
       <div v-if="returningMonths.length" class="charts charts--cohort">
         <StackedBarChart
             title="月度新老客订单"
