@@ -38,6 +38,7 @@ export const updateAdminUser = pick(mock.updateAdminUser, (data) => post('/users
 export const getOrderDetail = pick(mock.getOrderDetail, (id) => get('/orders/detail', { id }))
 export const getDashboard = pick(mock.getDashboard, (query) => get('/dashboard', query))
 export const getBusinessStats = pick(mock.getBusinessStats, (query) => get('/stats', query))
+export const getReturningOrderStats = pick(mock.getReturningOrderStats, (query) => get('/stats/returning-orders', query))
 export const getFirstOrderRates = pick(mock.getFirstOrderRates, (query) => get('/first-order-rates', query))
 export const getDashboardSeries = pick(mock.getDashboardSeries, (query) => get('/dashboard/series', query))
 export const getWechatMerchantBalance = pick(mock.getWechatMerchantBalance, () => get('/wechat-merchant/balance'))

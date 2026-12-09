@@ -114,6 +114,64 @@
           </tfoot>
         </table>
       </div>
+      <h3 class="section-title">月度老客订单及留存分析</h3>
+      <p class="hint">老客是首次有效订单早于当月的用户。首单月内全部订单计为新客，次月起才计为老客。关闭和已删除订单不计入，订单号去重。首单月份按全量历史计算，不受上方日期筛选影响。未结束月份的日均按已统计天数计算。</p>
+      <div v-if="returningMonths.length" class="charts charts--cohort">
+        <StackedBarChart
+            title="月度新老客订单"
+            subtitle="按提交月拆分新客订单和老客订单"
+            :labels="returningLabels"
+            :series="returningStackSeries"
+        />
+        <TrendChart
+            title="老客日均订单"
+            subtitle="存量客户当月贡献，未结束月份按已统计天数"
+            :labels="returningLabels"
+            :series="returningDailySeries"
+        />
+        <TrendChart
+            title="月度老客回归率"
+            subtitle="当月下单老客 ÷ 月初累计下单用户"
+            :labels="returningLabels"
+            :series="returningRateSeries"
+        />
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+          <tr>
+            <th>月份</th>
+            <th>总订单</th>
+            <th>新客订单</th>
+            <th>老客订单</th>
+            <th>老客日均订单</th>
+            <th>老客贡献占比</th>
+            <th>月初累计下单用户</th>
+            <th>当月回归老客人数</th>
+            <th>老客回归率</th>
+            <th>回归老客人均订单</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr v-if="returningMonths.length === 0"><td colspan="10">这个范围内没有有效订单</td></tr>
+          <tr v-for="row in returningMonths" :key="`ret-${row.month}`">
+            <td>
+              {{ row.month }}
+              <span v-if="row.incomplete" class="tag">未结束</span>
+            </td>
+            <td>{{ row.total_orders }}</td>
+            <td>{{ row.new_orders }}</td>
+            <td>{{ row.returning_orders }}</td>
+            <td>{{ formatDaily(row.returning_daily) }}</td>
+            <td>{{ formatShare(row.returning_share) }}</td>
+            <td>{{ row.opening_users }}</td>
+            <td>{{ row.returning_users }}</td>
+            <td>{{ formatShare(row.returning_rate) }}</td>
+            <td>{{ formatPerUser(row.returning_per_user) }}</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
       <h3>会员等级分布</h3>
       <div class="table-container">
         <table>
@@ -135,10 +193,12 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
-import { getBusinessStats, getFirstOrderRates } from '@/api/index.js'
+import { getBusinessStats, getFirstOrderRates, getReturningOrderStats } from '@/api/index.js'
 import PieChart from '@/components/PieChart.vue'
 import TrendChart from '@/components/TrendChart.vue'
+import StackedBarChart from '@/components/StackedBarChart.vue'
 import { firstOrderRateHint, formatFirstOrderRate } from '@/utils/firstOrderRates.js'
+import { formatDaily, formatPerUser, formatShare } from '@/utils/returningOrderStats.js'
 import { eachMonth, lastMonths, monthEnd } from '@/utils/range.js'
 import { formatAmount } from '@/utils/formatMoney.js'
 
@@ -148,6 +208,7 @@ const from = ref(typeof route.query.from === 'string' ? route.query.from : initi
 const to = ref(typeof route.query.to === 'string' ? route.query.to : initial.to)
 const loading = ref(false)
 const months = ref([])
+const returningMonths = ref([])
 const vips = ref([])
 const summary = ref(null)
 const lifetime = ref({
@@ -221,6 +282,19 @@ const rateSeries = computed(() => [
   { key: 'd30', label: '30日首单率%', color: '#d97706', values: chartMonths.value.map((row) => percent(row.first_order_30d)) },
 ])
 const percent = (item) => (item && item.cohort && item.rate !== null && item.rate !== undefined ? Math.round(item.rate * 1000) / 10 : null)
+const returningLabels = computed(() => returningMonths.value.map((row) => row.month))
+const returningStackSeries = computed(() => [
+  { key: 'returning', label: '老客订单', color: '#2563eb', values: returningMonths.value.map((row) => Number(row.returning_orders) || 0) },
+  { key: 'new', label: '新客订单', color: '#93c5fd', values: returningMonths.value.map((row) => Number(row.new_orders) || 0) },
+])
+const returningDailySeries = computed(() => [
+  { key: 'daily', label: '老客日均订单', color: '#0f766e', values: returningMonths.value.map((row) => row.returning_daily) },
+])
+const returningRateSeries = computed(() => [
+  { key: 'rate', label: '老客回归率%', color: '#d97706', values: returningMonths.value.map((row) => (
+    row.returning_rate === null || row.returning_rate === undefined ? null : Math.round(row.returning_rate * 1000) / 10
+  )) },
+])
 const registeredUsers = computed(() => (summary.value?.months || []).reduce((sum, row) => sum + Number(row.users || 0), 0))
 function rateSlices(item, convertedColor, missedColor) {
   const converted = Number(item?.converted || 0)
@@ -247,10 +321,12 @@ const load = async () => {
   loading.value = true
   try {
     const query = { from: from.value, to: to.value }
-    const [res, rateRes] = await Promise.all([
+    const [res, rateRes, returningRes] = await Promise.all([
       getBusinessStats(query).catch(() => ({ data: null })),
       getFirstOrderRates(query).catch(() => ({ data: null })),
+      getReturningOrderStats(query).catch(() => ({ data: null })),
     ])
+    returningMonths.value = returningRes?.data?.months || []
     const rateByMonth = new Map((rateRes?.data?.months || []).map((row) => [row.month, row]))
     months.value = (res?.data?.months || []).map((row) => ({
       ...row,
@@ -301,6 +377,8 @@ onMounted(() => {
 tfoot td { font-weight: 600; background: #f8fafc; }
 .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
 .charts > :last-child { grid-column: 1 / -1; }
+.charts--cohort > :first-child { grid-column: 1 / -1; }
+.charts--cohort > :last-child { grid-column: auto; }
 @media (max-width: 900px) {
   .charts, .summary--money, .pies { grid-template-columns: 1fr 1fr; }
 }
@@ -308,6 +386,8 @@ tfoot td { font-weight: 600; background: #f8fafc; }
   .summary--money, .pies, .charts { grid-template-columns: 1fr; }
   .charts > :last-child { grid-column: auto; }
 }
+.section-title { margin: 8px 0 8px; font-size: 16px; }
+.tag { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #fff7ed; color: #c2410c; font-size: 11px; font-weight: 600; }
 .search-btn { padding: 8px 14px; border: none; border-radius: 6px; background: #2563eb; color: white; cursor: pointer; }
 .table-container { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; margin-bottom: 20px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
