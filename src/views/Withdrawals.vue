@@ -5,6 +5,7 @@
       <button class="search-btn" type="button" @click="exportRows">导出</button>
     </header>
     <p class="hint">关联订单按各订单返现到账时间先进先出分摊。失败或拒绝的提现不占额度。</p>
+    <p v-if="pendingOnly" class="hint">当前只看已提交。微信 {{ pendingByType.wechat }} 笔，支付宝 {{ pendingByType.alipay }} 笔。</p>
 
     <!-- Tab Bar for Switching Withdrawal Methods -->
     <div class="tab-bar">
@@ -12,13 +13,13 @@
           :class="['tab-btn', { active: activeTab === 'alipay' }]"
           @click="handleTabChange('alipay')"
       >
-        支付宝
+        支付宝<span v-if="pendingByType.alipay" class="tab-count">{{ pendingByType.alipay }}</span>
       </button>
       <button
           :class="['tab-btn', { active: activeTab === 'wechat' }]"
           @click="handleTabChange('wechat')"
       >
-        微信
+        微信<span v-if="pendingByType.wechat" class="tab-count">{{ pendingByType.wechat }}</span>
       </button>
     </div>
 
@@ -210,11 +211,17 @@ const filteredData = computed(() => {
   }).map((item) => decorateRow(item))
 })
 
+const pendingOnly = computed(() => String(route.query.pending) === '1')
+const pendingByType = computed(() => ({
+  wechat: (allByType.value.wechat || []).filter((item) => Number(item.status) === 0).length,
+  alipay: (allByType.value.alipay || []).filter((item) => Number(item.status) === 0).length,
+}))
+
 const handleTabChange = (tab) => {
   if (activeTab.value === tab) return
   activeTab.value = tab
   statusMap.value = tab === 'alipay' ? aStatusMap : wStatusMap
-  selectedStatus.value = 'All'
+  selectedStatus.value = pendingOnly.value ? '0' : 'All'
   currentPage.value = 1
   data.value = allByType.value[tab] || []
   totalItems.value = data.value.length
@@ -275,6 +282,12 @@ const fetchWithdrawals = async () => {
       ...wechat.map((item) => ({ ...item, channel: 'wechat' })),
       ...alipay.map((item) => ({ ...item, channel: 'alipay' })),
     ])
+    if (pendingOnly.value) {
+      selectedStatus.value = '0'
+      const wechatPending = wechat.filter((item) => Number(item.status) === 0).length
+      const alipayPending = alipay.filter((item) => Number(item.status) === 0).length
+      if (wechatPending === 0 && alipayPending > 0) handleTabChange('alipay')
+    }
     data.value = allByType.value[activeTab.value] || []
     totalItems.value = data.value.length
     loading.value = false
@@ -412,6 +425,12 @@ onMounted(() => {
   color: #2563eb;
   border-bottom-color: #2563eb;
   font-weight: 600;
+}
+.tab-count {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: inherit;
 }
 
 /* Toolbar & Filters */

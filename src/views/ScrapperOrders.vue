@@ -75,13 +75,7 @@ const tabList = ref([
 
 const total = ref(0)
 const currentPage = ref(1)
-const searchData = ref({
-  tacs_id: 10293,
-  guest_name: "LUO, WENWEI",
-  confirmation: "3374032874",
-  payment_amt: "17.85",
-  payment_curr: "USD"
-});
+const searchData = ref([])
 
 const onyxColumns =[
   {key:'id',label:'id'},
@@ -199,12 +193,10 @@ const handleSearch = async () => {
       const params = { query: keyword }
       if (id) params.id = id
       const res = await searchScraperOrders(params)
-      if (res.success) {
-        const rows = res.data || []
-        searchData.value = id
-          ? rows.filter((row) => String(row.id ?? '') === id || String(row.tacs_id ?? '') === id)
-          : rows
-      }
+      const rows = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : [])
+      searchData.value = id
+        ? rows.filter((row) => String(row.id ?? '') === id || String(row.tacs_id ?? '') === id)
+        : rows
     }
   } catch (error) {
     console.error('Error searching scraper orders:', error)

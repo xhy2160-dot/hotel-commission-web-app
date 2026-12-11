@@ -1,6 +1,7 @@
 import { inDayRange } from '@/utils/range.js'
 import { buildDashboardSeries } from '@/utils/dashboardSeries.js'
 import { buildFirstOrderRates } from '@/utils/firstOrderRates.js'
+import { buildReturningOrderStats } from '@/utils/returningOrderStats.js'
 import { buildPromoMetrics, campaignWindow, formatBeijing, parseBeijing } from '@/utils/promoMetrics.js'
 
 // Preview stand-ins only. Live admin reads site2_app_vip_level.
@@ -652,6 +653,10 @@ export const getBusinessStats = async (query = {}) => {
   }))
   return { data: { months: monthRows, vips: vipRows } }
 }
+
+export const getReturningOrderStats = async (query = {}) => (
+  { data: buildReturningOrderStats(orders, query) }
+)
 
 export const updateWithdrawalStatus = async () => ({ data: true })
 
