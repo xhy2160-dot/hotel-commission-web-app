@@ -86,6 +86,15 @@ function hasCol(cols, name) {
     return cols.some((col) => String(col).toLowerCase() === String(name).toLowerCase())
 }
 
+function pickCol(cols, names) {
+    const map = {}
+    for (const col of cols) map[String(col).toLowerCase()] = col
+    for (const name of names) {
+        if (map[String(name).toLowerCase()]) return map[String(name).toLowerCase()]
+    }
+    return null
+}
+
 module.exports = function registerReturningOrders(router) {
     const db = require('../models')
     const { sequelize } = db
@@ -98,24 +107,25 @@ module.exports = function registerReturningOrders(router) {
             const range = dayRange(from, to)
             const asOf = today < to ? today : to
             const cols = await columnsOf(sequelize, 'site2_user_orders')
-            const deleteWhere = hasCol(cols, 'delete_time')
-                ? 'AND (delete_time IS NULL OR delete_time = 0 OR delete_time = \'0000-00-00 00:00:00\')'
-                : ''
-            const orderNoExpr = hasCol(cols, 'order_no')
-                ? "COALESCE(NULLIF(TRIM(order_no), ''), CONCAT('#', id))"
+            const timeCol = pickCol(cols, ['created_at', 'createdAt', 'create_time'])
+            if (!timeCol) throw new Error('site2_user_orders missing created_at')
+            const isUnix = /^create_time$/i.test(timeCol)
+            const timeExpr = isUnix ? `FROM_UNIXTIME(\`${timeCol}\`)` : `\`${timeCol}\``
+            const orderNoCol = pickCol(cols, ['order_no'])
+            const orderNoExpr = orderNoCol
+                ? `COALESCE(NULLIF(TRIM(\`${orderNoCol}\`), ''), CONCAT('#', id))`
                 : "CONCAT('#', id)"
-            const timeExpr = hasCol(cols, 'created_at')
-                ? 'created_at'
-                : (hasCol(cols, 'create_time') ? 'FROM_UNIXTIME(create_time)' : 'created_at')
+            const deleteCol = pickCol(cols, ['delete_time', 'deleted_at'])
+            const deleteWhere = deleteCol
+                ? `AND (\`${deleteCol}\` IS NULL OR CAST(\`${deleteCol}\` AS CHAR) IN ('', '0', '0000-00-00 00:00:00'))`
+                : ''
 
             const [raw] = await sequelize.query(
-                `SELECT ${orderNoExpr} AS order_key, user_id,
-                        MIN(${timeExpr}) AS submitted_at,
-                        DATE_FORMAT(MIN(${timeExpr}), '%Y-%m') AS month,
-                        DATE_FORMAT(MIN(${timeExpr}), '%Y-%m-%d') AS day
+                `SELECT ${orderNoExpr} AS order_key, user_id, ${timeExpr} AS submitted_at,
+                        DATE_FORMAT(${timeExpr}, '%Y-%m') AS month,
+                        DATE_FORMAT(${timeExpr}, '%Y-%m-%d') AS day
                  FROM site2_user_orders
-                 WHERE (status IS NULL OR status NOT IN (5, 6)) ${deleteWhere}
-                 GROUP BY ${orderNoExpr}, user_id`
+                 WHERE (status IS NULL OR status NOT IN (5, 6)) ${deleteWhere}`
             )
 
             const byKey = new Map()

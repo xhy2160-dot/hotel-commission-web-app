@@ -227,4 +227,10 @@ module.exports = function registerStats(router) {
             return res.status(500).json({ success: false, message: error.message || String(error) })
         }
     })
+
+    try {
+        require('./webappReturningOrders')(router)
+    } catch (error) {
+        console.error('webappReturningOrders', error)
+    }
 }
