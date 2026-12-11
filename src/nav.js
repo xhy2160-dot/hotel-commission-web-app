@@ -36,6 +36,7 @@ export const navGroups = [
       { to: '/user-appeals', title: '申诉' },
       { to: '/wechat-article', title: '公众号' },
       { to: '/user-notices', title: '用户通知' },
+      { to: '/faqs', title: '常见问题' },
     ],
   },
   {
