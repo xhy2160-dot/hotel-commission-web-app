@@ -497,6 +497,19 @@ export const getUserOrders = async (params) => {
     const keyword = String(query.confirmation).trim()
     list = list.filter((order) => order.confirmation_num.includes(keyword))
   }
+  if (query.hotel) {
+    const keyword = String(query.hotel).trim().toLowerCase()
+    list = list.filter((order) => {
+      const hay = `${order.hotel_name_cn || ''} ${order.hotel_name_en || ''} ${order.hotel_name || ''}`.toLowerCase()
+      return hay.includes(keyword)
+    })
+  }
+  if (query.check_in) {
+    list = list.filter((order) => String(order.check_in_date || '').slice(0, 10) === String(query.check_in))
+  }
+  if (query.check_out) {
+    list = list.filter((order) => String(order.check_out_date || '').slice(0, 10) === String(query.check_out))
+  }
   if (query.status && query.status !== 'All') {
     list = list.filter((order) => String(order.status) === String(query.status))
   }

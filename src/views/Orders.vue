@@ -18,6 +18,17 @@
         <button v-if="searchQuery" @click="clearSearch" class="clear-btn">✕</button>
       </div>
 
+      <div class="search-box">
+        <input
+            v-model="hotelQuery"
+            type="text"
+            placeholder="酒店名 / 字母，如 香格里拉、JW"
+            class="search-input"
+            @keyup.enter="handleSearch"
+        />
+        <button v-if="hotelQuery" @click="clearHotel" class="clear-btn">✕</button>
+      </div>
+
       <div class="date-range">
         <label class="date-field">
           <span>从</span>
@@ -26,6 +37,17 @@
         <label class="date-field">
           <span>到</span>
           <input v-model="to" type="date" lang="zh-CN" class="date-input" @keyup.enter="handleSearch" />
+        </label>
+      </div>
+
+      <div class="date-range">
+        <label class="date-field">
+          <span>入住日</span>
+          <input v-model="checkIn" type="date" lang="zh-CN" class="date-input" @keyup.enter="handleSearch" />
+        </label>
+        <label class="date-field">
+          <span>退房日</span>
+          <input v-model="checkOut" type="date" lang="zh-CN" class="date-input" @keyup.enter="handleSearch" />
         </label>
       </div>
 
@@ -48,7 +70,7 @@
 <LoadingSpinner v-if="loading"/>
     <!-- Data Table -->
     <div class="table-container">
-      <DataTable :columns="columns" :data="filteredOrders" v-model:page="currentPage" :limit :total="totalItems" @page-change="fetchOrders" @update:page="val => currentPage = val">
+      <DataTable :columns="columns" :data="filteredOrders" v-model:page="currentPage" :limit :total="tableTotal" @page-change="onPageChange" @update:page="val => currentPage = val">
         <template #[`cell(id)`]="{ row }">  <router-link class="order-link" :to="`/user-orders/${row.id}`">{{ row.id }}</router-link> </template>
         <template #[`cell(user_id)`]="{ row }">
           <router-link class="order-link" :to="`/users/${row.user_id}`">{{ row.user_id }}</router-link>
@@ -76,9 +98,13 @@ const {showToast} = useToast();
 const route = useRoute()
 // --- State ---
 const searchQuery = ref('')
+const hotelQuery = ref('')
 const selectedStatus = ref('All')
 const from = ref(route.query.from ? String(route.query.from) : '')
 const to = ref(route.query.to ? String(route.query.to) : '')
+const checkIn = ref('')
+const checkOut = ref('')
+const stayFilterActive = computed(() => Boolean(hotelQuery.value.trim() || checkIn.value || checkOut.value))
 
 const currentPage = ref(1)
 const limit = 10
@@ -118,12 +144,23 @@ const statusMap = {
 
 // --- Filtering & Searching ---
 // --- Filtering, Searching & Mapping ---
+const dayOf = (value) => String(value ?? '').trim().slice(0, 10)
+
+const matchesStay = (order) => {
+  const hotel = hotelQuery.value.trim().toLowerCase()
+  if (hotel) {
+    const hay = `${order.hotel_name_cn || ''} ${order.hotel_name_en || ''} ${order.hotel_name || ''}`.toLowerCase()
+    if (!hay.includes(hotel)) return false
+  }
+  if (checkIn.value && dayOf(order.check_in_date) !== checkIn.value) return false
+  if (checkOut.value && dayOf(order.check_out_date) !== checkOut.value) return false
+  return true
+}
+
 const filteredOrders = computed(() => {
   return data.value
-      .filter(order => {
-        // 2. Status filter (comparing against raw numeric string status)
-        return selectedStatus.value === 'All' || String(order.status) === selectedStatus.value
-      })
+      .filter(order => selectedStatus.value === 'All' || String(order.status) === selectedStatus.value)
+      .filter(matchesStay)
       .map(order => ({
         ...order,
         createdAt: formatRowTime(order, ['createdAt', 'created_at', 'submitted_at', 'create_time']),
@@ -131,28 +168,43 @@ const filteredOrders = computed(() => {
       }))
 })
 
+const tableTotal = computed(() => (stayFilterActive.value ? filteredOrders.value.length : totalItems.value))
+
 // Methods
-const fetchOrders = async () => {
+const listParams = (page, pageLimit) => {
   const params = new URLSearchParams({
-    page: currentPage.value,
-    limit,
+    page,
+    limit: pageLimit,
     status: selectedStatus.value,
   })
   if (from.value) params.set('from', from.value)
   if (to.value) params.set('to', to.value)
   if (route.query.cashback) params.set('cashback', route.query.cashback)
   if (searchQuery.value.trim()) params.set('confirmation', searchQuery.value.trim())
+  if (hotelQuery.value.trim()) params.set('hotel', hotelQuery.value.trim())
+  if (checkIn.value) params.set('check_in', checkIn.value)
+  if (checkOut.value) params.set('check_out', checkOut.value)
+  return params
+}
+
+const fetchOrders = async () => {
+  const widen = stayFilterActive.value
+  const params = listParams(widen ? 1 : currentPage.value, widen ? 5000 : limit)
   loading.value = true
   try {
     const res = await getUserOrders(params)
-    loading.value = false
     data.value = res.data || []
-    currentPage.value = res.pagination?.currentPage || 1
-    totalItems.value = res.pagination?.totalItems || 0
+    if (!widen) {
+      currentPage.value = res.pagination?.currentPage || 1
+      totalItems.value = res.pagination?.totalItems || 0
+    } else {
+      totalItems.value = data.value.length
+    }
   } catch (error) {
     console.error("Error fetching user orders:", error)
-    loading.value = false
     showToast('获取订单失败，请重试','error')
+  } finally {
+    loading.value = false
   }
 }
 const handleSearch = async () => {
@@ -163,6 +215,15 @@ const clearSearch = async () => {
   searchQuery.value = ''
   currentPage.value = 1
   await fetchOrders()
+}
+const clearHotel = async () => {
+  hotelQuery.value = ''
+  currentPage.value = 1
+  await fetchOrders()
+}
+const onPageChange = () => {
+  if (stayFilterActive.value) return
+  fetchOrders()
 }
 
 const scraperOrders = ref(null)
@@ -222,14 +283,12 @@ const exportColumns = [
 ]
 const exportRows = async () => {
   try {
-    const params = new URLSearchParams({ page: 1, limit: 5000 })
-    if (from.value) params.set('from', from.value)
-    if (to.value) params.set('to', to.value)
-    if (route.query.cashback) params.set('cashback', route.query.cashback)
-    if (selectedStatus.value !== 'All') params.set('status', selectedStatus.value)
-    if (searchQuery.value.trim()) params.set('confirmation', searchQuery.value.trim())
+    const params = listParams(1, 5000)
     const res = await getUserOrders(params)
-    const rows = (res.data || []).map((order) => ({
+    const rows = (res.data || [])
+      .filter((order) => selectedStatus.value === 'All' || String(order.status) === selectedStatus.value)
+      .filter(matchesStay)
+      .map((order) => ({
       ...order,
       order_no: order.order_no || order.id || '',
       check_in_date: dateOnly(order.check_in_date),
