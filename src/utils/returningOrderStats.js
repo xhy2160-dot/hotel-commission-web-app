@@ -1,4 +1,4 @@
-import { eachDay, eachMonth, formatDay, monthEnd, parseTime, startOfDay } from './range.js'
+import { eachDay, eachMonth, formatDay, monthEnd, nextDay, parseTime, startOfDay } from './range.js'
 
 const CLOSED_STATUS = 5
 const DELETED_STATUS = 6
@@ -35,6 +35,41 @@ export function orderSubmitAt(order) {
 export function monthOfDate(date) {
   if (!date) return null
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+}
+
+function addDays(day, count) {
+  let cursor = day
+  for (let i = 0; i < count; i += 1) cursor = nextDay(cursor)
+  return cursor
+}
+
+export function weekStartOf(day) {
+  const [year, month, date] = String(day).slice(0, 10).split('-').map(Number)
+  if (!year || !month || !date) return null
+  const utc = new Date(Date.UTC(year, month - 1, date))
+  const weekday = utc.getUTCDay() || 7
+  utc.setUTCDate(utc.getUTCDate() - weekday + 1)
+  const pad = (num) => String(num).padStart(2, '0')
+  return `${utc.getUTCFullYear()}-${pad(utc.getUTCMonth() + 1)}-${pad(utc.getUTCDate())}`
+}
+
+export function eachWeek(from, to) {
+  const startDay = String(from || '').slice(0, 10)
+  const endDay = String(to || '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDay) || !/^\d{4}-\d{2}-\d{2}$/.test(endDay) || startDay > endDay) return []
+  const weeks = []
+  let cursor = weekStartOf(startDay)
+  const end = weekStartOf(endDay)
+  while (cursor && end && cursor <= end) {
+    weeks.push(cursor)
+    cursor = addDays(cursor, 7)
+  }
+  return weeks
+}
+
+function weekLabel(weekStart) {
+  const end = addDays(weekStart, 6)
+  return `${weekStart}～${end.slice(5)}`
 }
 
 function calendarDays(month) {
@@ -87,7 +122,8 @@ export function dedupeValidOrders(orders) {
     const key = orderKeyOf(order)
     const prev = byKey.get(key)
     if (!prev || at < prev.at || (at.getTime() === prev.at.getTime() && Number(order.id || 0) < Number(prev.id || 0))) {
-      byKey.set(key, { id: order.id, user_id: userId, at, month: monthOfDate(at), day: formatDay(at) })
+      const day = formatDay(at)
+      byKey.set(key, { id: order.id, user_id: userId, at, month: monthOfDate(at), week: weekStartOf(day), day })
     }
   }
   return [...byKey.values()]
@@ -102,68 +138,89 @@ export function firstOrderMonthByUser(rows) {
   return firsts
 }
 
+function firstPeriodByUser(rows, key) {
+  const firsts = new Map()
+  for (const row of rows) {
+    const period = row[key]
+    if (!period) continue
+    const prev = firsts.get(row.user_id)
+    if (!prev || period < prev) firsts.set(row.user_id, period)
+  }
+  return firsts
+}
+
+function buildPeriods(rows, periods, periodOf, firsts, counted, asOf) {
+  const buckets = new Map()
+  for (const period of periods) buckets.set(period, { orders: [], returningUsers: new Set() })
+  for (const row of rows) {
+    const period = periodOf(row)
+    const bucket = buckets.get(period)
+    if (!bucket) continue
+    bucket.orders.push(row)
+    const firstPeriod = firsts.get(row.user_id)
+    if (firstPeriod && firstPeriod < period) bucket.returningUsers.add(row.user_id)
+  }
+  return periods.map((period) => {
+    const bucket = buckets.get(period)
+    let newOrders = 0
+    let returningOrders = 0
+    for (const row of bucket.orders) {
+      const firstPeriod = firsts.get(row.user_id)
+      if (firstPeriod === period) newOrders += 1
+      else if (firstPeriod && firstPeriod < period) returningOrders += 1
+    }
+    const total = newOrders + returningOrders
+    let openingUsers = 0
+    for (const firstPeriod of firsts.values()) {
+      if (firstPeriod < period) openingUsers += 1
+    }
+    const returningUsers = bucket.returningUsers.size
+    const { days, incomplete } = counted(period, asOf)
+    return {
+      total_orders: total,
+      new_orders: newOrders,
+      returning_orders: returningOrders,
+      returning_daily: days ? ratio(returningOrders, days, 2) : null,
+      returning_share: ratio(returningOrders, total, 3),
+      opening_users: openingUsers,
+      returning_users: returningUsers,
+      returning_rate: ratio(returningUsers, openingUsers, 3),
+      returning_per_user: ratio(returningOrders, returningUsers, 2),
+      days,
+      incomplete,
+    }
+  })
+}
+
 export function buildReturningOrderStats(orders, query = {}, now = new Date()) {
   const rows = dedupeValidOrders(orders)
-  const firsts = firstOrderMonthByUser(rows)
   const today = formatDay(startOfDay(now))
   const from = query.from || '1970-01-01'
   const to = query.to || today
   const asOf = today < to ? today : to
+  const inRange = rows.filter((row) => row.day >= from && row.day <= to)
+  const monthFirsts = firstOrderMonthByUser(rows)
+  const weekFirsts = firstPeriodByUser(rows, 'week')
   const months = eachMonth(from, to)
-
-  const byMonth = new Map()
-  for (const month of months) {
-    byMonth.set(month, { orders: [], returningUsers: new Set() })
-  }
-
-  for (const row of rows) {
-    if (row.day < from || row.day > to) continue
-    const bucket = byMonth.get(row.month)
-    if (!bucket) continue
-    bucket.orders.push(row)
-    const firstMonth = firsts.get(row.user_id)
-    if (firstMonth && firstMonth < row.month) bucket.returningUsers.add(row.user_id)
-  }
-
-  const openingByMonth = new Map()
-  for (const month of months) {
-    let count = 0
-    for (const firstMonth of firsts.values()) {
-      if (firstMonth < month) count += 1
-    }
-    openingByMonth.set(month, count)
-  }
+  const weeks = eachWeek(from, to)
 
   return {
     as_of: asOf,
-    months: months.map((month) => {
-      const bucket = byMonth.get(month)
-      let newOrders = 0
-      let returningOrders = 0
-      for (const row of bucket.orders) {
-        const firstMonth = firsts.get(row.user_id)
-        if (firstMonth === month) newOrders += 1
-        else if (firstMonth && firstMonth < month) returningOrders += 1
-      }
-      const total = newOrders + returningOrders
-      const openingUsers = openingByMonth.get(month) || 0
-      const returningUsers = bucket.returningUsers.size
-      const { days, incomplete } = countedDays(month, asOf)
-      return {
-        month,
-        total_orders: total,
-        new_orders: newOrders,
-        returning_orders: returningOrders,
-        returning_daily: days ? ratio(returningOrders, days, 2) : null,
-        returning_share: ratio(returningOrders, total, 3),
-        opening_users: openingUsers,
-        returning_users: returningUsers,
-        returning_rate: ratio(returningUsers, openingUsers, 3),
-        returning_per_user: ratio(returningOrders, returningUsers, 2),
-        days,
-        calendar_days: calendarDays(month),
-        incomplete,
-      }
-    }),
+    months: buildPeriods(inRange, months, (row) => row.month, monthFirsts, countedDays, asOf).map((row, index) => ({
+      month: months[index],
+      ...row,
+      calendar_days: calendarDays(months[index]),
+    })),
+    weeks: buildPeriods(inRange, weeks, (row) => row.week, weekFirsts, (week) => {
+      const end = addDays(week, 6)
+      const last = asOf && asOf < end ? asOf : end
+      if (!asOf || last < week) return { days: 0, incomplete: true }
+      return { days: eachDay(week, last).length, incomplete: last < end }
+    }, asOf).map((row, index) => ({
+      week: weeks[index],
+      label: weekLabel(weeks[index]),
+      ...row,
+      calendar_days: 7,
+    })),
   }
 }
