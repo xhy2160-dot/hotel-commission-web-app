@@ -77,6 +77,80 @@ function eachMonth(from, to) {
     return months
 }
 
+function addDays(day, count) {
+    let cursor = day
+    for (let i = 0; i < count; i += 1) cursor = nextDay(cursor)
+    return cursor
+}
+
+function weekStartOf(day) {
+    const [year, month, date] = String(day).slice(0, 10).split('-').map(Number)
+    if (!year || !month || !date) return null
+    const utc = new Date(Date.UTC(year, month - 1, date))
+    const weekday = utc.getUTCDay() || 7
+    utc.setUTCDate(utc.getUTCDate() - weekday + 1)
+    return `${utc.getUTCFullYear()}-${pad(utc.getUTCMonth() + 1)}-${pad(utc.getUTCDate())}`
+}
+
+function eachWeek(from, to) {
+    const startDay = String(from || '').slice(0, 10)
+    const endDay = String(to || '').slice(0, 10)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDay) || !/^\d{4}-\d{2}-\d{2}$/.test(endDay) || startDay > endDay) return []
+    const weeks = []
+    let cursor = weekStartOf(startDay)
+    const end = weekStartOf(endDay)
+    while (cursor && end && cursor <= end) {
+        weeks.push(cursor)
+        cursor = addDays(cursor, 7)
+    }
+    return weeks
+}
+
+function weekLabel(weekStart) {
+    return `${weekStart}～${addDays(weekStart, 6).slice(5)}`
+}
+
+function buildPeriods(rows, periods, periodOf, firsts, counted, asOf) {
+    const buckets = new Map()
+    for (const period of periods) buckets.set(period, { newOrders: 0, returningOrders: 0, returningUsers: new Set() })
+    for (const row of rows) {
+        const period = periodOf(row)
+        const bucket = buckets.get(period)
+        if (!bucket) continue
+        const firstPeriod = firsts.get(row.user_id)
+        if (firstPeriod === period) bucket.newOrders += 1
+        else if (firstPeriod && firstPeriod < period) {
+            bucket.returningOrders += 1
+            bucket.returningUsers.add(row.user_id)
+        }
+    }
+    return periods.map((period) => {
+        const bucket = buckets.get(period)
+        const newOrders = bucket.newOrders
+        const returningOrders = bucket.returningOrders
+        const total = newOrders + returningOrders
+        let openingUsers = 0
+        for (const firstPeriod of firsts.values()) {
+            if (firstPeriod < period) openingUsers += 1
+        }
+        const returningUsers = bucket.returningUsers.size
+        const { days, incomplete } = counted(period, asOf)
+        return {
+            total_orders: total,
+            new_orders: newOrders,
+            returning_orders: returningOrders,
+            returning_daily: days ? ratio(returningOrders, days, 2) : null,
+            returning_share: ratio(returningOrders, total, 3),
+            opening_users: openingUsers,
+            returning_users: returningUsers,
+            returning_rate: ratio(returningUsers, openingUsers, 3),
+            returning_per_user: ratio(returningOrders, returningUsers, 2),
+            days,
+            incomplete
+        }
+    })
+}
+
 async function columnsOf(sequelize, table) {
     const [rows] = await sequelize.query(`SHOW COLUMNS FROM \`${table}\``)
     return rows.map((row) => row.Field)
@@ -84,6 +158,15 @@ async function columnsOf(sequelize, table) {
 
 function hasCol(cols, name) {
     return cols.some((col) => String(col).toLowerCase() === String(name).toLowerCase())
+}
+
+function pickCol(cols, names) {
+    const map = {}
+    for (const col of cols) map[String(col).toLowerCase()] = col
+    for (const name of names) {
+        if (map[String(name).toLowerCase()]) return map[String(name).toLowerCase()]
+    }
+    return null
 }
 
 module.exports = function registerReturningOrders(router) {
@@ -98,24 +181,25 @@ module.exports = function registerReturningOrders(router) {
             const range = dayRange(from, to)
             const asOf = today < to ? today : to
             const cols = await columnsOf(sequelize, 'site2_user_orders')
-            const deleteWhere = hasCol(cols, 'delete_time')
-                ? 'AND (delete_time IS NULL OR delete_time = 0 OR delete_time = \'0000-00-00 00:00:00\')'
-                : ''
-            const orderNoExpr = hasCol(cols, 'order_no')
-                ? "COALESCE(NULLIF(TRIM(order_no), ''), CONCAT('#', id))"
+            const timeCol = pickCol(cols, ['created_at', 'createdAt', 'create_time'])
+            if (!timeCol) throw new Error('site2_user_orders missing created_at')
+            const isUnix = /^create_time$/i.test(timeCol)
+            const timeExpr = isUnix ? `FROM_UNIXTIME(\`${timeCol}\`)` : `\`${timeCol}\``
+            const orderNoCol = pickCol(cols, ['order_no'])
+            const orderNoExpr = orderNoCol
+                ? `COALESCE(NULLIF(TRIM(\`${orderNoCol}\`), ''), CONCAT('#', id))`
                 : "CONCAT('#', id)"
-            const timeExpr = hasCol(cols, 'created_at')
-                ? 'created_at'
-                : (hasCol(cols, 'create_time') ? 'FROM_UNIXTIME(create_time)' : 'created_at')
+            const deleteCol = pickCol(cols, ['delete_time', 'deleted_at'])
+            const deleteWhere = deleteCol
+                ? `AND (\`${deleteCol}\` IS NULL OR CAST(\`${deleteCol}\` AS CHAR) IN ('', '0', '0000-00-00 00:00:00'))`
+                : ''
 
             const [raw] = await sequelize.query(
-                `SELECT ${orderNoExpr} AS order_key, user_id,
-                        MIN(${timeExpr}) AS submitted_at,
-                        DATE_FORMAT(MIN(${timeExpr}), '%Y-%m') AS month,
-                        DATE_FORMAT(MIN(${timeExpr}), '%Y-%m-%d') AS day
+                `SELECT ${orderNoExpr} AS order_key, user_id, ${timeExpr} AS submitted_at,
+                        DATE_FORMAT(${timeExpr}, '%Y-%m') AS month,
+                        DATE_FORMAT(${timeExpr}, '%Y-%m-%d') AS day
                  FROM site2_user_orders
-                 WHERE (status IS NULL OR status NOT IN (5, 6)) ${deleteWhere}
-                 GROUP BY ${orderNoExpr}, user_id`
+                 WHERE (status IS NULL OR status NOT IN (5, 6)) ${deleteWhere}`
             )
 
             const byKey = new Map()
@@ -129,62 +213,48 @@ module.exports = function registerReturningOrders(router) {
                 const prev = byKey.get(key)
                 const time = new Date(stamp).getTime()
                 if (!prev || time < prev.time) {
-                    byKey.set(key, { user_id: userId, month, day, time })
+                    byKey.set(key, { user_id: userId, month, week: weekStartOf(day), day, time })
                 }
             }
 
-            const firsts = new Map()
             const tagged = []
+            const monthFirsts = new Map()
+            const weekFirsts = new Map()
             for (const item of byKey.values()) {
-                tagged.push({ user_id: item.user_id, month: item.month, day: item.day })
-                const prev = firsts.get(item.user_id)
-                if (!prev || item.month < prev) firsts.set(item.user_id, item.month)
+                tagged.push({ user_id: item.user_id, month: item.month, week: item.week, day: item.day })
+                const prevMonth = monthFirsts.get(item.user_id)
+                if (!prevMonth || item.month < prevMonth) monthFirsts.set(item.user_id, item.month)
+                const prevWeek = weekFirsts.get(item.user_id)
+                if (item.week && (!prevWeek || item.week < prevWeek)) weekFirsts.set(item.user_id, item.week)
             }
-
+            const inRange = tagged.filter((row) => row.day >= range.from && row.day <= range.to)
             const months = eachMonth(range.from, range.to)
-            const buckets = new Map()
-            for (const month of months) buckets.set(month, { newOrders: 0, returningOrders: 0, returningUsers: new Set() })
-            for (const row of tagged) {
-                if (row.day < range.from || row.day > range.to) continue
-                const bucket = buckets.get(row.month)
-                if (!bucket) continue
-                const firstMonth = firsts.get(row.user_id)
-                if (firstMonth === row.month) bucket.newOrders += 1
-                else if (firstMonth && firstMonth < row.month) {
-                    bucket.returningOrders += 1
-                    bucket.returningUsers.add(row.user_id)
+            const weeks = eachWeek(range.from, range.to)
+            const dataMonths = buildPeriods(inRange, months, (row) => row.month, monthFirsts, countedDays, asOf)
+                .map((row, index) => ({
+                    month: months[index],
+                    ...row,
+                    calendar_days: calendarDays(months[index])
+                }))
+            const dataWeeks = buildPeriods(inRange, weeks, (row) => row.week, weekFirsts, (week) => {
+                const end = addDays(week, 6)
+                const last = asOf && asOf < end ? asOf : end
+                if (!asOf || last < week) return { days: 0, incomplete: true }
+                let days = 0
+                let cursor = week
+                while (cursor <= last) {
+                    days += 1
+                    cursor = nextDay(cursor)
                 }
-            }
+                return { days, incomplete: last < end }
+            }, asOf).map((row, index) => ({
+                week: weeks[index],
+                label: weekLabel(weeks[index]),
+                ...row,
+                calendar_days: 7
+            }))
 
-            const dataMonths = months.map((month) => {
-                const bucket = buckets.get(month)
-                const newOrders = bucket.newOrders
-                const returningOrders = bucket.returningOrders
-                const total = newOrders + returningOrders
-                let openingUsers = 0
-                for (const firstMonth of firsts.values()) {
-                    if (firstMonth < month) openingUsers += 1
-                }
-                const returningUsers = bucket.returningUsers.size
-                const { days, incomplete } = countedDays(month, asOf)
-                return {
-                    month,
-                    total_orders: total,
-                    new_orders: newOrders,
-                    returning_orders: returningOrders,
-                    returning_daily: days ? ratio(returningOrders, days, 2) : null,
-                    returning_share: ratio(returningOrders, total, 3),
-                    opening_users: openingUsers,
-                    returning_users: returningUsers,
-                    returning_rate: ratio(returningUsers, openingUsers, 3),
-                    returning_per_user: ratio(returningOrders, returningUsers, 2),
-                    days,
-                    calendar_days: calendarDays(month),
-                    incomplete
-                }
-            })
-
-            return res.json({ success: true, data: { as_of: asOf, months: dataMonths } })
+            return res.json({ success: true, data: { as_of: asOf, months: dataMonths, weeks: dataWeeks } })
         } catch (error) {
             return res.status(500).json({ success: false, message: error.message || String(error) })
         }

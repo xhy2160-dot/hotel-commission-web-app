@@ -156,7 +156,26 @@ function zipStore(files) {
   return concatBytes([...locals, central, end])
 }
 
-function buildXlsx(columns, rows) {
+function sheetName(name, index) {
+  const cleaned = String(name || `Sheet${index + 1}`).replace(/[\\/*?:[\]]/g, ' ').trim().slice(0, 31)
+  return cleaned || `Sheet${index + 1}`
+}
+
+function buildWorkbook(sheets) {
+  const pages = sheets.map((sheet, index) => ({
+    name: sheetName(sheet.name, index),
+    columns: sheet.columns,
+    rows: sheet.rows,
+  }))
+  const overrides = pages.map((_, index) => (
+    `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+  )).join('')
+  const sheetTags = pages.map((sheet, index) => (
+    `<sheet name="${escapeXml(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`
+  )).join('')
+  const rels = pages.map((_, index) => (
+    `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`
+  )).join('')
   return zipStore([
     {
       name: '[Content_Types].xml',
@@ -165,7 +184,7 @@ function buildXlsx(columns, rows) {
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
 <Default Extension="xml" ContentType="application/xml"/>
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+${overrides}
 </Types>`,
     },
     {
@@ -179,21 +198,25 @@ function buildXlsx(columns, rows) {
       name: 'xl/workbook.xml',
       data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets>
+<sheets>${sheetTags}</sheets>
 </workbook>`,
     },
     {
       name: 'xl/_rels/workbook.xml.rels',
       data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+${rels}
 </Relationships>`,
     },
-    {
-      name: 'xl/worksheets/sheet1.xml',
-      data: sheetXml(columns, rows),
-    },
+    ...pages.map((sheet, index) => ({
+      name: `xl/worksheets/sheet${index + 1}.xml`,
+      data: sheetXml(sheet.columns, sheet.rows),
+    })),
   ])
+}
+
+function buildXlsx(columns, rows) {
+  return buildWorkbook([{ name: 'Sheet1', columns, rows }])
 }
 
 export function exportFileName(type) {
@@ -202,8 +225,7 @@ export function exportFileName(type) {
   return `${type}_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.xlsx`
 }
 
-export function downloadExcel(filename, columns, rows) {
-  const bytes = buildXlsx(columns, rows)
+function saveWorkbook(filename, bytes) {
   const blob = new Blob([bytes], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   })
@@ -213,5 +235,13 @@ export function downloadExcel(filename, columns, rows) {
   if (!link.download.toLowerCase().endsWith('.xlsx')) link.download = `${filename}.xlsx`
   link.click()
   URL.revokeObjectURL(link.href)
+}
+
+export function downloadExcel(filename, columns, rows) {
+  saveWorkbook(filename, buildXlsx(columns, rows))
+}
+
+export function downloadWorkbook(filename, sheets) {
+  saveWorkbook(filename, buildWorkbook(sheets))
 }
 

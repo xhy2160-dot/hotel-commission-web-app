@@ -4,7 +4,11 @@ import * as mock from './mock.js'
 const useMock = import.meta.env.VITE_USE_MOCK === 'true'
 const pick = (mockFn, liveFn) => (...args) => (useMock ? mockFn(...args) : liveFn(...args))
 
-export const loginPost = pick(mock.loginPost, (formData) => post('/login', formData))
+export const loginPost = pick(mock.loginPost, (form) => {
+  const email = form?.email ?? form?.get?.('email') ?? ''
+  const password = form?.password ?? form?.get?.('password') ?? ''
+  return post('/login', new URLSearchParams({ email, password }))
+})
 export const authMeGet = pick(mock.authMeGet, () => get('/auth/me'))
 export const logoutPost = pick(mock.logoutPost, () => post('/logout'))
 
