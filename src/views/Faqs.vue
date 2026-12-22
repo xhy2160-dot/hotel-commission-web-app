@@ -380,6 +380,7 @@ onMounted(loadFaqs)
 
 .btn {
   padding: 9px 20px;
+  min-height: 40px;
   font-size: 14px;
   font-weight: 500;
   border-radius: 6px;
@@ -394,6 +395,7 @@ onMounted(loadFaqs)
 
 .btn-sm {
   padding: 6px 12px;
+  min-height: 36px;
   font-size: 13px;
 }
 

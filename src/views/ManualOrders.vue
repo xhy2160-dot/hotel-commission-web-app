@@ -212,7 +212,7 @@ onMounted(() => {
   border: 1.5px solid #dae3ec;
   border-radius: 16px;
   outline: none;
-  transition: all 0.2s;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s var(--ease-out);
   color: #0b2b44;
 }
 
@@ -231,7 +231,7 @@ onMounted(() => {
   border: none;
   border-radius: 16px;
   cursor: pointer;
-  transition: all 0.25s;
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease, transform 0.25s var(--ease-out);
   box-shadow: 0 4px 12px rgba(45, 122, 255, 0.3);
   min-width: 140px;
   display: flex;
@@ -325,7 +325,7 @@ onMounted(() => {
   padding: 1rem 1.25rem;
   background: #f8fafc;
   border-radius: 12px;
-  transition: all 0.2s;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s var(--ease-out);
   border: 1px solid transparent;
 }
 

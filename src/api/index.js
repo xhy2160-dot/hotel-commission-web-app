@@ -1,4 +1,4 @@
-import { get, post, patch, del } from './http.js'
+import { get, post, patch, del, put } from './http.js'
 import * as mock from './mock.js'
 
 const useMock = import.meta.env.VITE_USE_MOCK === 'true'
@@ -22,6 +22,13 @@ export const getFaqs = () => get('/faqs')
 export const createFaq = (data) => post('/faqs', data)
 export const updateFaq = (id, data) => patch(`/faqs/${id}`, data)
 export const deleteFaq = (id) => del(`/faqs/${id}`)
+
+// Booking-guide admin (no mock stand-in; live only)
+export const getBookingGuides = () => get('/booking-guides')
+export const createBookingGuide = (data) => post('/booking-guides', data)
+export const updateBookingGuide = (id, data) => patch(`/booking-guides/${id}`, data)
+export const deleteBookingGuide = (id) => del(`/booking-guides/${id}`)
+export const updateBookingGuideConfig = (data) => put('/booking-guides/config', data)
 
 export const getRecentManualOrders = pick(mock.getRecentManualOrders, () => get('/orders/get-recent-manual-orders'))
 export const postManualOrder = pick(mock.postManualOrder, (formData) => post('/orders/add-manual-order', formData))

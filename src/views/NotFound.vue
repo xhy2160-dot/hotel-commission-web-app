@@ -257,7 +257,7 @@
   font-weight: 600;
   font-size: 0.95rem;
   text-decoration: none;
-  transition: all 0.25s ease;
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease, transform 0.25s var(--ease-out);
   border: 2px solid transparent;
   cursor: pointer;
   font-family: inherit;
@@ -336,7 +336,7 @@
   text-decoration: none;
   font-size: 0.85rem;
   font-weight: 500;
-  transition: all 0.2s;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s var(--ease-out);
 }
 
 .help-link:hover {

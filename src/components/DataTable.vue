@@ -231,7 +231,8 @@ const handlePageClick = (direction) => {
 
 .search-input {
   width: 100%;
-  padding: 8px 32px 8px 12px;
+  min-height: 40px;
+  padding: 8px 36px 8px 12px;
   border: 1px solid #d1d5db;
   border-radius: 6px;
   font-size: 0.875rem;
@@ -246,7 +247,9 @@ const handlePageClick = (direction) => {
 
 .clear-btn {
   position: absolute;
-  right: 8px;
+  right: 4px;
+  width: 32px;
+  height: 32px;
   top: 50%;
   transform: translateY(-50%);
   background: none;
@@ -322,7 +325,8 @@ const handlePageClick = (direction) => {
 }
 
 .page-btn {
-  padding: 6px 12px;
+  padding: 8px 14px;
+  min-height: 36px;
   border: 1px solid #d1d5db;
   background: #ffffff;
   border-radius: 4px;

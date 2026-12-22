@@ -32,6 +32,7 @@ const routes = [
       { path: 'user-notices', name: 'user-notices', component: () => import('@/views/UserNotices.vue') },
       { path: 'user-appeals', name: 'user-appeals', component: () => import('@/views/Appeals.vue') },
       { path: 'faqs', name: 'faqs', component: () => import('@/views/Faqs.vue') },
+      { path: 'booking-guides', name: 'booking-guides', component: () => import('@/views/BookingGuides.vue') },
       { path: 'staff', name: 'Staff', component: () => import('@/views/StaffManagement.vue') },
     ],
   },

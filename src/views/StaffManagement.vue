@@ -445,7 +445,7 @@ watch([searchQuery, statusFilter], () => {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s var(--ease-out);
   box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);
 }
 
@@ -474,7 +474,7 @@ watch([searchQuery, statusFilter], () => {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s var(--ease-out);
 }
 
 .btn-cancel:hover {
@@ -490,7 +490,7 @@ watch([searchQuery, statusFilter], () => {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s var(--ease-out);
 }
 
 .btn-submit:hover:not(:disabled) {
@@ -647,7 +647,7 @@ watch([searchQuery, statusFilter], () => {
   border-radius: 8px;
   cursor: pointer;
   font-size: 16px;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s var(--ease-out);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -698,7 +698,7 @@ watch([searchQuery, statusFilter], () => {
   background: #ffffff;
   font-size: 13px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s var(--ease-out);
 }
 
 .pagination-btn:hover:not(:disabled) {
@@ -836,7 +836,7 @@ watch([searchQuery, statusFilter], () => {
   cursor: pointer;
   color: #6b7280;
   border-radius: 8px;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s var(--ease-out);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -875,7 +875,7 @@ watch([searchQuery, statusFilter], () => {
   border: 1px solid #d1d5db;
   border-radius: 10px;
   font-size: 14px;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s var(--ease-out);
   background: #fafbfc;
 }
 

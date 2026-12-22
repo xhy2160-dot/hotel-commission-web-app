@@ -86,7 +86,10 @@ const logout = async () => {
 }
 .group a {
   display: block;
-  padding: 8px 10px;
+  padding: 10px;
+  min-height: 40px;
+  box-sizing: border-box;
+  transition: background-color 150ms ease, color 150ms ease;
   border-radius: 8px;
   color: #d1d5db;
   text-decoration: none;
@@ -112,7 +115,17 @@ const logout = async () => {
   border: 1px solid #d1d5db;
   background: #fff;
   border-radius: 6px;
-  padding: 6px 10px;
+  padding: 8px 12px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.user button:hover { background: #f3f4f6; }
+.menu {
+  border: 1px solid #d1d5db;
+  background: #fff;
+  border-radius: 6px;
+  padding: 8px 12px;
+  min-height: 40px;
   cursor: pointer;
 }
 .content { flex: 1; }
@@ -123,7 +136,7 @@ const logout = async () => {
     inset: 0 auto 0 0;
     z-index: 20;
     transform: translateX(-100%);
-    transition: transform 0.2s;
+    transition: transform 220ms var(--ease-out);
   }
   .shell--open .sidebar { transform: none; }
   .menu { display: inline-flex; }
