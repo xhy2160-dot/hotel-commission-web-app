@@ -39,7 +39,7 @@
           <line :x1="hover.x" :x2="hover.x" :y1="pad.top" :y2="height - pad.bottom" class="chart__guide" />
         </g>
         <g v-for="label in xLabels" :key="`${label.index}-${label.text}`">
-          <text :x="xAt(label.index)" :y="height - 10" class="chart__xlabel">{{ label.text }}</text>
+          <text :x="xAt(label.index)" :y="height - 12" text-anchor="middle" class="chart__xlabel">{{ label.text }}</text>
         </g>
         <rect
             :x="pad.left"
@@ -83,7 +83,7 @@ const props = defineProps({
 
 const { bodyEl, width, height: boxHeight } = useChartBox()
 const height = computed(() => (props.fill ? Math.max(280, boxHeight.value) : 280))
-const pad = { top: 10, right: 8, bottom: 26, left: 46 }
+const pad = { top: 12, right: 24, bottom: 34, left: 52 }
 const hoverIndex = ref(null)
 
 const lines = computed(() => props.series.filter((item) => item && item.values))
@@ -156,9 +156,9 @@ const stacks = computed(() => {
   const count = props.labels.length
   const span = width.value - pad.left - pad.right
   const slot = count ? span / Math.max(count, 1) : span
-  const barWidth = Math.max(14, Math.min(52, slot * 0.46))
+  const barWidth = Math.max(18, Math.min(64, slot * 0.42))
   return props.labels.map((_, index) => {
-    const x = xAt(index) - barWidth / 2
+    const barX = xAt(index) - barWidth / 2
     let acc = 0
     const blocks = []
     for (const line of lines.value) {
@@ -171,7 +171,7 @@ const stacks = computed(() => {
       }
       acc = next
     }
-    return { x, width: barWidth, blocks }
+    return { x: barX, width: barWidth, blocks }
   })
 })
 
@@ -231,7 +231,7 @@ function onMove(event) {
 .chart__svg { width: 100%; display: block; }
 .chart__grid { stroke: #f3f4f6; stroke-width: 1; }
 .chart__tick, .chart__xlabel { fill: #9ca3af; font-size: 10px; text-anchor: end; }
-.chart__xlabel { text-anchor: middle; }
+.chart__xlabel { text-anchor: middle; dominant-baseline: hanging; }
 .chart__guide { stroke: #94a3b8; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
 .chart__hit { fill: transparent; cursor: crosshair; }
 .chart__bar--active { opacity: 0.92; }
