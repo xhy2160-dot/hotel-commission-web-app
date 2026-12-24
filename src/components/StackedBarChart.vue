@@ -9,11 +9,13 @@
       </div>
       <slot name="action" />
     </div>
+    <div ref="bodyEl" class="chart__body">
     <div v-if="!labels.length" class="chart__empty">这个范围内没有数据</div>
-    <div v-else class="chart__body">
+    <template v-else>
       <svg
           :viewBox="`0 0 ${width} ${height}`"
           class="chart__svg"
+          :style="{ height: `${height}px` }"
           role="img"
           @mousemove="onMove"
       >
@@ -60,12 +62,14 @@
           <em>{{ row.text }}</em>
         </p>
       </div>
+    </template>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue'
+import { useChartBox } from '@/composables/useChartBox.js'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -76,8 +80,8 @@ const props = defineProps({
   unit: { type: String, default: '' },
 })
 
-const width = 720
-const height = 228
+const { bodyEl, width } = useChartBox()
+const height = 280
 const pad = { top: 10, right: 8, bottom: 26, left: 46 }
 const hoverIndex = ref(null)
 
@@ -137,8 +141,8 @@ function formatLabel(label) {
 
 function xAt(index) {
   const count = props.labels.length
-  if (count <= 1) return pad.left + (width - pad.left - pad.right) / 2
-  return pad.left + (index / (count - 1)) * (width - pad.left - pad.right)
+  if (count <= 1) return pad.left + (width.value - pad.left - pad.right) / 2
+  return pad.left + (index / (count - 1)) * (width.value - pad.left - pad.right)
 }
 
 function yAt(value) {
@@ -148,7 +152,7 @@ function yAt(value) {
 
 const stacks = computed(() => {
   const count = props.labels.length
-  const span = width - pad.left - pad.right
+  const span = width.value - pad.left - pad.right
   const slot = count ? span / Math.max(count, 1) : span
   const barWidth = Math.max(8, Math.min(36, slot * 0.58))
   return props.labels.map((_, index) => {
@@ -189,8 +193,8 @@ const hover = computed(() => {
   })
   return {
     x,
-    left: `${(x / width) * 100}%`,
-    flip: x / width > 0.62,
+    left: `${(x / width.value) * 100}%`,
+    flip: x / width.value > 0.62,
     label: props.labels[index],
     rows,
   }
@@ -200,12 +204,12 @@ function onMove(event) {
   const count = props.labels.length
   if (!count) return
   const rect = event.currentTarget.getBoundingClientRect()
-  const x = ((event.clientX - rect.left) / rect.width) * width
+  const x = ((event.clientX - rect.left) / rect.width) * width.value
   if (count === 1) {
     hoverIndex.value = 0
     return
   }
-  const span = width - pad.left - pad.right
+  const span = width.value - pad.left - pad.right
   const ratio = (x - pad.left) / span
   hoverIndex.value = Math.round(Math.min(1, Math.max(0, ratio)) * (count - 1))
 }
@@ -220,7 +224,7 @@ function onMove(event) {
 .chart__key i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .chart__empty { height: 180px; display: grid; place-items: center; color: #9ca3af; font-size: 13px; }
 .chart__body { position: relative; }
-.chart__svg { width: 100%; height: auto; display: block; }
+.chart__svg { width: 100%; display: block; }
 .chart__grid { stroke: #f3f4f6; stroke-width: 1; }
 .chart__tick, .chart__xlabel { fill: #9ca3af; font-size: 10px; text-anchor: end; }
 .chart__xlabel { text-anchor: middle; }

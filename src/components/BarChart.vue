@@ -9,9 +9,10 @@
       </div>
       <slot name="action" />
     </div>
+    <div ref="bodyEl" class="chart__body">
     <div v-if="!labels.length" class="chart__empty">暂无数据</div>
-    <div v-else class="chart__body">
-      <svg :viewBox="`0 0 ${width} ${height}`" class="chart__svg" role="img" @mousemove="onMove">
+    <template v-else>
+      <svg :viewBox="`0 0 ${width} ${height}`" class="chart__svg" :style="{ height: `${height}px` }" role="img" @mousemove="onMove">
         <g v-for="(band, index) in mutedBands" :key="`m-${index}`">
           <rect :x="band.x" :y="pad.top" :width="band.width" :height="height - pad.top - pad.bottom" class="chart__muted" />
         </g>
@@ -49,12 +50,14 @@
           <em>{{ row.text }}</em>
         </p>
       </div>
+    </template>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue'
+import { useChartBox } from '@/composables/useChartBox.js'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -64,8 +67,8 @@ const props = defineProps({
   unit: { type: String, default: '¥' },
 })
 
-const width = 720
-const height = 228
+const { bodyEl, width } = useChartBox()
+const height = 280
 const pad = { top: 10, right: 8, bottom: 26, left: 54 }
 const hoverIndex = ref(null)
 const lines = computed(() => props.series.filter((item) => item && item.values && props.labels.some((_, index) => Number(item.values[index]) > 0)))
@@ -87,7 +90,7 @@ const xLabels = computed(() => props.labels.map((text, index) => ({ index, text:
 const mutedBands = computed(() => {
   const count = props.labels.length
   if (!count) return []
-  const span = width - pad.left - pad.right
+  const span = width.value - pad.left - pad.right
   const slot = span / count
   return props.labels.map((_, index) => (
     props.muted[index] ? { x: pad.left + slot * index, width: slot } : null
@@ -108,7 +111,7 @@ function formatLabel(label) {
 }
 function xAt(index) {
   const count = props.labels.length
-  const span = width - pad.left - pad.right
+  const span = width.value - pad.left - pad.right
   const slot = span / Math.max(count, 1)
   return pad.left + slot * index + slot / 2
 }
@@ -118,7 +121,7 @@ function yAt(value) {
 }
 const stacks = computed(() => {
   const count = props.labels.length
-  const span = width - pad.left - pad.right
+  const span = width.value - pad.left - pad.right
   const slot = count ? span / count : span
   const barWidth = Math.max(10, Math.min(42, slot * 0.56))
   return props.labels.map((_, index) => {
@@ -152,14 +155,14 @@ const hover = computed(() => {
     label: '合计',
     text: `${props.unit === '¥' ? '¥' : ''}${Number(totals.value[index] || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`,
   })
-  return { left: `${(x / width) * 100}%`, flip: x / width > 0.62, label: props.labels[index], rows }
+  return { left: `${(x / width.value) * 100}%`, flip: x / width.value > 0.62, label: props.labels[index], rows }
 })
 function onMove(event) {
   const count = props.labels.length
   if (!count) return
   const rect = event.currentTarget.getBoundingClientRect()
-  const x = ((event.clientX - rect.left) / rect.width) * width
-  const span = width - pad.left - pad.right
+  const x = ((event.clientX - rect.left) / rect.width) * width.value
+  const span = width.value - pad.left - pad.right
   const ratio = (x - pad.left) / span
   hoverIndex.value = Math.min(count - 1, Math.max(0, Math.floor(ratio * count)))
 }
@@ -174,7 +177,7 @@ function onMove(event) {
 .chart__key i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .chart__empty { height: 180px; display: grid; place-items: center; color: #9ca3af; font-size: 13px; }
 .chart__body { position: relative; }
-.chart__svg { width: 100%; height: auto; display: block; }
+.chart__svg { width: 100%; display: block; }
 .chart__grid { stroke: #f3f4f6; stroke-width: 1; }
 .chart__muted { fill: #f8fafc; }
 .chart__tick, .chart__xlabel { fill: #9ca3af; font-size: 10px; text-anchor: end; }
