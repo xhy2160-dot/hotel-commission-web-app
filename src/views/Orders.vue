@@ -4,6 +4,7 @@
       <h2>酒店订单</h2>
     </header>
     <p v-if="route.query.cashback === '1'" class="filter-note">当前显示可返现和已返现的用户订单。</p>
+    <p v-if="checkoutFrom || checkoutTo" class="filter-note">当前按退房日期 {{ checkoutFrom || '…' }} 至 {{ checkoutTo || '…' }} 筛选。</p>
 
     <!-- Search Bar & Filters -->
     <div class="filter-toolbar">
@@ -99,12 +100,14 @@ const route = useRoute()
 // --- State ---
 const searchQuery = ref('')
 const hotelQuery = ref('')
-const selectedStatus = ref('All')
+const selectedStatus = ref(route.query.status ? String(route.query.status) : 'All')
 const from = ref(route.query.from ? String(route.query.from) : '')
 const to = ref(route.query.to ? String(route.query.to) : '')
 const checkIn = ref('')
 const checkOut = ref('')
-const stayFilterActive = computed(() => Boolean(hotelQuery.value.trim() || checkIn.value || checkOut.value))
+const checkoutFrom = ref(route.query.checkout_from ? String(route.query.checkout_from) : '')
+const checkoutTo = ref(route.query.checkout_to ? String(route.query.checkout_to) : '')
+const stayFilterActive = computed(() => Boolean(hotelQuery.value.trim() || checkIn.value || checkOut.value || checkoutFrom.value || checkoutTo.value))
 
 const currentPage = ref(1)
 const limit = 10
@@ -154,6 +157,9 @@ const matchesStay = (order) => {
   }
   if (checkIn.value && dayOf(order.check_in_date) !== checkIn.value) return false
   if (checkOut.value && dayOf(order.check_out_date) !== checkOut.value) return false
+  const checkoutDay = dayOf(order.check_out_date)
+  if (checkoutFrom.value && checkoutDay < checkoutFrom.value) return false
+  if (checkoutTo.value && checkoutDay > checkoutTo.value) return false
   return true
 }
 
@@ -184,6 +190,8 @@ const listParams = (page, pageLimit) => {
   if (hotelQuery.value.trim()) params.set('hotel', hotelQuery.value.trim())
   if (checkIn.value) params.set('check_in', checkIn.value)
   if (checkOut.value) params.set('check_out', checkOut.value)
+  if (checkoutFrom.value) params.set('checkout_from', checkoutFrom.value)
+  if (checkoutTo.value) params.set('checkout_to', checkoutTo.value)
   return params
 }
 
@@ -250,9 +258,12 @@ const searchScraperOrder = async (confirmNo) => {
 onMounted(() => {
   fetchOrders()
 })
-watch(() => [route.query.from, route.query.to, route.query.cashback], ([newFrom, newTo]) => {
+watch(() => [route.query.from, route.query.to, route.query.cashback, route.query.checkout_from, route.query.checkout_to, route.query.status], ([newFrom, newTo, , newCheckoutFrom, newCheckoutTo, newStatus]) => {
   from.value = newFrom ? String(newFrom) : ''
   to.value = newTo ? String(newTo) : ''
+  checkoutFrom.value = newCheckoutFrom ? String(newCheckoutFrom) : ''
+  checkoutTo.value = newCheckoutTo ? String(newCheckoutTo) : ''
+  selectedStatus.value = newStatus ? String(newStatus) : 'All'
   currentPage.value = 1
   fetchOrders()
 })

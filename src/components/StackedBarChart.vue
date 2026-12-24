@@ -74,6 +74,7 @@ const props = defineProps({
   subtitle: { type: String, default: '' },
   labels: { type: Array, default: () => [] },
   series: { type: Array, default: () => [] },
+  percent: { type: Boolean, default: false },
 })
 
 const width = 720
@@ -88,6 +89,7 @@ const totals = computed(() => props.labels.map((_, index) => (
 )))
 
 const maxValue = computed(() => {
+  if (props.percent) return 100
   const max = Math.max(0, ...totals.value)
   if (max <= 5) return 5
   const step = 10 ** Math.floor(Math.log10(max))
@@ -116,8 +118,16 @@ const xLabels = computed(() => {
 })
 
 function formatTick(value) {
+  if (props.percent) return `${Math.round(value)}%`
   if (Number.isInteger(value)) return value.toLocaleString('zh-CN')
   return (Math.round(value * 10) / 10).toLocaleString('zh-CN')
+}
+
+function stackValue(index, raw) {
+  if (!props.percent) return Number(raw) || 0
+  const total = totals.value[index] || 0
+  if (!total) return 0
+  return ((Number(raw) || 0) / total) * 100
 }
 
 function formatLabel(label) {
@@ -147,7 +157,7 @@ const stacks = computed(() => {
     let acc = 0
     const blocks = []
     for (const line of lines.value) {
-      const value = Number(line.values[index]) || 0
+      const value = stackValue(index, line.values[index])
       const next = acc + value
       const y = yAt(next)
       const heightPx = Math.max(0, yAt(acc) - y)
@@ -168,7 +178,9 @@ const hover = computed(() => {
     key: line.key,
     color: line.color,
     label: line.label,
-    text: Number(line.values[index] || 0).toLocaleString('zh-CN'),
+    text: props.percent
+      ? `${Number(line.values[index] || 0).toLocaleString('zh-CN')}（${stackValue(index, line.values[index]).toFixed(1)}%）`
+      : Number(line.values[index] || 0).toLocaleString('zh-CN'),
   }))
   rows.push({
     key: 'total',

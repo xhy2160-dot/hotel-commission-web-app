@@ -2,6 +2,7 @@ import { inDayRange } from '@/utils/range.js'
 import { buildDashboardSeries } from '@/utils/dashboardSeries.js'
 import { buildFirstOrderRates } from '@/utils/firstOrderRates.js'
 import { buildReturningOrderStats } from '@/utils/returningOrderStats.js'
+import { buildBusinessStats } from '@/utils/businessStats.js'
 import { buildPromoMetrics, campaignWindow, formatBeijing, parseBeijing } from '@/utils/promoMetrics.js'
 
 // Preview stand-ins only. Live admin reads site2_app_vip_level.
@@ -69,6 +70,7 @@ const orders = [
     check_out_date: '2026-09-12',
     status: 1,
     remark: '已匹配 ONYX',
+    manual_bind: 'ONYX-BIND-102',
     appeal_id: null,
     createdAt: '2026-09-12T06:02:00.000Z',
     submitted_at: '2026-09-12 14:02:00',
@@ -88,6 +90,7 @@ const orders = [
     check_in_date: '2026-05-01',
     check_out_date: '2026-05-03',
     status: 2,
+    commission_status: 'no-comm',
     remark: '快照上线前入账',
     appeal_id: 3,
     createdAt: '2026-05-04T01:11:00.000Z',
@@ -164,35 +167,18 @@ const orders = [
 ]
 
 const withdrawals = {
-  zelle: [
-    {
-      id: 1,
-      withdraw_no: 'Z20260918001',
-      user_id: 12,
-      zelle_name: 'Chen Xiao',
-      zelle_phone: '13800001111',
-      amount: '200.00',
-      status: 0,
-      pay_remark: '',
-      reviewer_staff_id: '',
-      paid_at: '',
-      create_time: 1789696800,
-    },
+  wechat: [
     {
       id: 2,
-      withdraw_no: 'Z20260902007',
+      out_bill_no: 'WX20260902007',
       user_id: 8,
-      zelle_name: 'Lin Ke',
-      zelle_phone: '13900008888',
+      real_name: 'Lin Ke',
       amount: '120.00',
-      status: 4,
-      pay_remark: '已打款',
+      status: 2,
       reviewer_staff_id: '管理员',
       paid_at: '2026-09-03T03:20:00.000Z',
-      create_time: 1788396000,
+      created_at: '2026-09-02T08:00:00.000Z',
     },
-  ],
-  wechat: [
     {
       id: 9,
       out_bill_no: 'WX20260915002',
@@ -214,6 +200,18 @@ const withdrawals = {
       reviewer_staff_id: '管理员',
       paid_at: '2026-08-29T02:10:00.000Z',
       created_at: '2026-08-28T09:12:00.000Z',
+    },
+  ],
+  alipay: [
+    {
+      id: 21,
+      out_biz_no: 'ALI20260916001',
+      user_id: 12,
+      real_name: '陈晓',
+      payee_account: 'chen@example.com',
+      amount: '50.00',
+      status: 0,
+      created_at: '2026-09-16T04:00:00.000Z',
     },
   ],
 }
@@ -266,6 +264,7 @@ orders.push(
     check_in_date: todayStamp.ymd,
     check_out_date: todayStamp.ymd,
     status: 1,
+    commission_status: 'no-comm',
     remark: '',
     appeal_id: 9,
     createdAt: new Date(todayStamp.unix * 1000).toISOString(),
@@ -353,20 +352,212 @@ orders.push(
     source: '小程序',
     ...commissionSnapshot([{ source: 'TACS', amount: '16.00', currency: 'USD', fx_rate: '0.14' }], 0.05),
   },
+  {
+    id: 214,
+    order_no: 'FZ-COURTYARD-01',
+    user_id: 8,
+    confirmation_num: 'MAR-214',
+    hotel_name_cn: '上海万豪万怡',
+    check_in_date: '2026-09-12',
+    check_out_date: '2026-09-14',
+    status: 1,
+    submitted_at: '2026-09-15 10:00:00',
+    createdAt: '2026-09-15T02:00:00.000Z',
+    source: '小程序',
+    ...commissionSnapshot([{ source: 'ONYX', amount: '12.00', currency: 'USD', fx_rate: '0.14' }], 0.05),
+  },
+  {
+    id: 215,
+    order_no: 'FZ-HILTON-02',
+    user_id: 12,
+    confirmation_num: 'HILTON-215',
+    hotel_name_cn: '深圳希尔顿酒店',
+    check_in_date: '2026-09-20',
+    check_out_date: '2026-09-22',
+    status: 0,
+    submitted_at: '2026-09-23 10:00:00',
+    createdAt: '2026-09-23T02:00:00.000Z',
+    source: '小程序',
+    ...commissionSnapshot([{ source: 'ONYX', amount: '15.00', currency: 'USD', fx_rate: '0.14' }], 0.05),
+  },
+  {
+    id: 216,
+    order_no: 'FZ-SPRINGHILL-01',
+    user_id: 8,
+    confirmation_num: 'MAR-216',
+    hotel_name_cn: 'SpringHill Suites by Marriott Woodbridge',
+    check_in_date: '2026-09-18',
+    check_out_date: '2026-09-20',
+    status: 1,
+    submitted_at: '2026-09-21 10:00:00',
+    createdAt: '2026-09-21T02:00:00.000Z',
+    source: '小程序',
+    ...commissionSnapshot([{ source: 'ONYX', amount: '11.00', currency: 'USD', fx_rate: '0.14' }], 0.05),
+  },
+  {
+    id: 217,
+    order_no: 'FZ-TOWNEPLACE-01',
+    user_id: 12,
+    confirmation_num: 'MAR-217',
+    hotel_name_cn: 'TownePlace Suites by Marriott Milpitas Silicon Valley',
+    check_in_date: '2026-09-08',
+    check_out_date: '2026-09-10',
+    status: 1,
+    submitted_at: '2026-09-11 10:00:00',
+    createdAt: '2026-09-11T02:00:00.000Z',
+    source: '小程序',
+    ...commissionSnapshot([{ source: 'ONYX', amount: '10.00', currency: 'USD', fx_rate: '0.14' }], 0.05),
+  },
+  {
+    id: 218,
+    order_no: 'FZ-JW-01',
+    user_id: 19,
+    confirmation_num: 'MAR-218',
+    hotel_name_cn: '成都茂业 JW 万豪酒店',
+    check_in_date: '2026-08-20',
+    check_out_date: '2026-08-22',
+    status: 2,
+    submitted_at: '2026-08-23 10:00:00',
+    createdAt: '2026-08-23T02:00:00.000Z',
+    source: '小程序',
+    ...commissionSnapshot([{ source: 'ONYX', amount: '19.00', currency: 'USD', fx_rate: '0.14' }], 0.05),
+  },
+  {
+    id: 401,
+    order_no: 'FZ-SEP-INELIGIBLE',
+    user_id: 8,
+    confirmation_num: 'SEP-401',
+    hotel_name_cn: '上海静安香格里拉',
+    check_in_date: '2026-09-06',
+    check_out_date: '2026-09-08',
+    status: 3,
+    remark: '无佣金，可申诉',
+    submitted_at: '2026-09-09 10:00:00',
+    createdAt: '2026-09-09T02:00:00.000Z',
+    amount: '0.00',
+    commission_cny: null,
+  },
+  {
+    id: 402,
+    order_no: 'FZ-SEP-APPEAL',
+    user_id: 12,
+    confirmation_num: 'SEP-402',
+    hotel_name_cn: '北京东方君悦',
+    check_in_date: '2026-09-07',
+    check_out_date: '2026-09-09',
+    status: 4,
+    remark: '申诉处理中',
+    submitted_at: '2026-09-10 10:00:00',
+    createdAt: '2026-09-10T02:00:00.000Z',
+    amount: '0.00',
+    commission_cny: null,
+  },
+  {
+    id: 403,
+    order_no: 'FZ-SEP-CANCEL',
+    user_id: 19,
+    confirmation_num: 'SEP-403',
+    hotel_name_cn: '杭州西溪喜来登',
+    check_in_date: '2026-09-08',
+    check_out_date: '2026-09-10',
+    status: 5,
+    remark: '用户取消行程',
+    submitted_at: '2026-09-08 10:00:00',
+    createdAt: '2026-09-08T02:00:00.000Z',
+    amount: '0.00',
+    commission_cny: null,
+  },
+  {
+    id: 404,
+    order_no: 'FZ-SEP-CLOSED',
+    user_id: 31,
+    confirmation_num: 'SEP-404',
+    hotel_name_cn: '广州天河洲际',
+    check_in_date: '2026-09-09',
+    check_out_date: '2026-09-11',
+    status: 5,
+    remark: '申诉超时未操作，系统自动关闭',
+    appeal_status: null,
+    submitted_at: '2026-09-11 10:00:00',
+    createdAt: '2026-09-11T02:00:00.000Z',
+    amount: '0.00',
+    commission_cny: null,
+  },
+  {
+    id: 407,
+    order_no: 'FZ-SEP-CLOSED-DUP',
+    user_id: 31,
+    confirmation_num: 'SEP-407',
+    hotel_name_cn: '广州天河洲际',
+    check_in_date: '2026-09-09',
+    check_out_date: '2026-09-11',
+    status: 5,
+    remark: '后台关闭，重复登记',
+    submitted_at: '2026-09-11 11:00:00',
+    createdAt: '2026-09-11T03:00:00.000Z',
+    amount: '0.00',
+    commission_cny: null,
+  },
+  {
+    id: 405,
+    order_no: 'FZ-SEP-DELETED',
+    user_id: 32,
+    confirmation_num: 'SEP-405',
+    hotel_name_cn: '成都索菲特泰合',
+    check_in_date: '2026-09-10',
+    check_out_date: '2026-09-12',
+    status: 6,
+    remark: '用户删除',
+    submitted_at: '2026-09-12 10:00:00',
+    createdAt: '2026-09-12T02:00:00.000Z',
+    amount: '0.00',
+    commission_cny: null,
+  },
+  {
+    id: 406,
+    order_no: 'FZ-CROSS-MONTH',
+    user_id: 8,
+    confirmation_num: 'SEP-406',
+    hotel_name_cn: '深圳希尔顿酒店',
+    check_in_date: '2026-09-16',
+    check_out_date: '2026-09-18',
+    status: 2,
+    remark: '9月退房，11月入账，12月返现',
+    submitted_at: '2026-09-19 10:00:00',
+    createdAt: '2026-09-19T02:00:00.000Z',
+    cashback_date: '2026-12-03',
+    calculated_at: '2026-12-03 09:00:00',
+    rebate_calculated_at: '2026-12-03 09:00:00',
+    commission_received_at: '2026-11-12 15:00:00',
+    ...commissionSnapshot([{ source: 'TACS', amount: '21.00', currency: 'USD', fx_rate: '0.14' }], 0.05),
+  },
+  {
+    id: 408,
+    order_no: 'FZ-DEC-FUTURE',
+    user_id: 12,
+    confirmation_num: 'DEC-408',
+    hotel_name_cn: '北京希尔顿酒店',
+    check_in_date: '2026-12-28',
+    check_out_date: '2026-12-30',
+    status: 0,
+    remark: '',
+    submitted_at: '2026-12-20 10:00:00',
+    createdAt: '2026-12-20T02:00:00.000Z',
+    amount: '0.00',
+    commission_cny: null,
+  },
 )
 
-withdrawals.zelle.push({
+withdrawals.wechat.push({
   id: 3,
-  withdraw_no: 'Z-TODAY-01',
+  out_bill_no: 'WX-TODAY-01',
   user_id: 41,
-  zelle_name: 'Zhou Ning',
-  zelle_phone: 'zelle-zhouning',
+  real_name: 'Zhou Ning',
   amount: '0.50',
   status: 0,
-  pay_remark: '',
   reviewer_staff_id: '',
   paid_at: '',
-  create_time: todayStamp.unix,
+  created_at: todayStamp.text,
 })
 
 appeals.push({
@@ -381,6 +572,7 @@ appeals.push({
   create_time: todayStamp.text,
   update_time: todayStamp.text,
   staff: '',
+  images: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveKw6P9AAAAAElFTkSuQmCC',
 })
 
 appeals.push({
@@ -412,9 +604,9 @@ function userOf(id) {
   return users.find((item) => item.id === Number(id)) || null
 }
 
-function decorateUser(user) {
+function decorateUser(user, extraOrders = []) {
   const vip = vipOf(user.vip_id)
-  const ownOrders = orders.filter((order) => order.user_id === user.id)
+  const ownOrders = [...orders, ...extraOrders].filter((order) => order.user_id === user.id)
   const rebateSum = ownOrders.reduce((sum, order) => sum + Number(order.amount || 0), 0)
   const inviter = user.inviter_id ? userOf(user.inviter_id) : null
   return {
@@ -445,7 +637,7 @@ export const getAdminUsers = async (params = {}) => {
   const keyword = String(query.q || '').trim().toLowerCase()
   const page = Number(query.page || 1)
   const limit = Number(query.limit || 10)
-  let list = users.map(decorateUser)
+  let list = users.map((user) => decorateUser(user))
   if (keyword) {
     list = list.filter((user) => [user.id, user.nickname, user.legal_name].join(' ').toLowerCase().includes(keyword))
   }
@@ -495,7 +687,10 @@ export const getUserOrders = async (params) => {
   let list = orders
   if (query.confirmation) {
     const keyword = String(query.confirmation).trim()
-    list = list.filter((order) => order.confirmation_num.includes(keyword))
+    list = list.filter((order) => {
+      const hay = `${order.confirmation_num || ''} ${order.manual_bind || ''} ${order.order_no || ''}`
+      return hay.includes(keyword)
+    })
   }
   if (query.hotel) {
     const keyword = String(query.hotel).trim().toLowerCase()
@@ -509,6 +704,12 @@ export const getUserOrders = async (params) => {
   }
   if (query.check_out) {
     list = list.filter((order) => String(order.check_out_date || '').slice(0, 10) === String(query.check_out))
+  }
+  if (query.checkout_from) {
+    list = list.filter((order) => String(order.check_out_date || '').slice(0, 10) >= String(query.checkout_from))
+  }
+  if (query.checkout_to) {
+    list = list.filter((order) => String(order.check_out_date || '').slice(0, 10) <= String(query.checkout_to))
   }
   if (query.status && query.status !== 'All') {
     list = list.filter((order) => String(order.status) === String(query.status))
@@ -543,8 +744,10 @@ export const getOrderDetail = async (id) => {
 
 export const getWithdrawals = async (params) => {
   const query = readParams(params)
-  const type = query.type === 'wechat' ? 'wechat' : 'zelle'
-  let list = withdrawals[type]
+  const type = query.type === 'alipay' || query.type === 'wechat'
+    ? query.type
+    : 'wechat'
+  let list = withdrawals[type] || []
   if (query.pending === '1') {
     list = list.filter((item) => Number(item.status) === 0)
   }
@@ -556,8 +759,8 @@ export const getWithdrawals = async (params) => {
 
 function allWithdrawals() {
   return [
-    ...withdrawals.zelle.map((item) => ({ ...item, channel: 'zelle', at: item.create_time })),
     ...withdrawals.wechat.map((item) => ({ ...item, channel: 'wechat', at: item.created_at })),
+    ...(withdrawals.alipay || []).map((item) => ({ ...item, channel: 'alipay', at: item.created_at })),
   ]
 }
 
@@ -568,7 +771,9 @@ export const getDashboard = async (rangeQuery = {}) => {
   const newOrders = orders.filter((order) => inDayRange(order.submitted_at, from, to))
   const cashbackOrders = orders.filter((order) => [1, 2].includes(Number(order.status)) && inDayRange(order.submitted_at, from, to))
   const periodWithdrawals = allWithdrawals().filter((item) => inDayRange(item.at, from, to))
-  const pendingWithdrawals = periodWithdrawals.filter((item) => Number(item.status) === 0)
+  const pendingWithdrawals = periodWithdrawals.filter((item) => (
+    Number(item.status) === 0 && (item.channel === 'wechat' || item.channel === 'alipay')
+  ))
   const periodAppeals = appeals.filter((item) => inDayRange(item.create_time, from, to))
   const pendingAppeals = periodAppeals.filter((item) => Number(item.status) === 0)
   const firstOrder = buildFirstOrderRates(users, orders)
@@ -620,51 +825,93 @@ export const getAlipayMerchantBalance = async () => ({
   },
 })
 
+function mockScrapers() {
+  const rows = []
+  let id = 1
+  for (const order of orders) {
+    const received = order.commission_received_at || order.calculated_at || order.submitted_at
+    const lines = Array.isArray(order.calc_lines) ? order.calc_lines : []
+    if (lines.length) {
+      for (const line of lines) {
+        rows.push({
+          id: id++,
+          confirmation_number: order.confirmation_num,
+          departure_date: order.check_out_date,
+          property_name: order.hotel_name_cn,
+          amount_cny: Number(line.cny || 0),
+          received_at: received,
+        })
+      }
+    } else if (Number(order.commission_cny) > 0) {
+      rows.push({
+        id: id++,
+        confirmation_number: order.confirmation_num,
+        departure_date: order.check_out_date,
+        property_name: order.hotel_name_cn,
+        amount_cny: Number(order.commission_cny),
+        received_at: received,
+      })
+    }
+  }
+  rows.push(
+    {
+      id: id++,
+      confirmation_number: 'UNMATCHED-SEP',
+      departure_date: '2026-09-15',
+      property_name: '上海外滩华尔道夫',
+      amount_cny: 88.5,
+      received_at: '2026-11-04 12:00:00',
+    },
+    {
+      id: id++,
+      confirmation_number: 'UNASSIGNED-1',
+      departure_date: '',
+      property_name: 'Unknown Property',
+      amount_cny: 36.2,
+      received_at: '2026-10-08 12:00:00',
+    },
+  )
+  return rows
+}
+
 export const getBusinessStats = async (query = {}) => {
   const from = query.from
-  const to = query.to
-  const periodOrders = orders.filter((order) => inDayRange(order.submitted_at, from, to))
-  const months = new Map()
-  for (const order of periodOrders) {
-    const month = String(order.submitted_at).slice(0, 7)
-    if (!months.has(month)) {
-      months.set(month, { month, commission: 0, rebate: 0, payout: 0, orders: 0, users: 0 })
-    }
-    const row = months.get(month)
-    row.commission += Number(order.commission_cny || 0)
-    row.rebate += Number(order.amount || 0)
-    row.orders += 1
-  }
-  for (const user of users.filter((item) => inDayRange(item.registered_at, from, to))) {
-    const month = String(user.registered_at).slice(0, 7)
-    if (!months.has(month)) months.set(month, { month, commission: 0, rebate: 0, payout: 0, orders: 0, users: 0 })
-    months.get(month).users += 1
-  }
-  for (const item of allWithdrawals().filter((row) => inDayRange(row.at, from, to))) {
-    const paid = (item.channel === 'zelle' && Number(item.status) === 4) || (item.channel === 'wechat' && Number(item.status) === 2)
-    if (!paid) continue
-    const stamp = item.paid_at || item.at
-    const month = String(stamp).slice(0, 7)
-    if (!months.has(month)) months.set(month, { month, commission: 0, rebate: 0, payout: 0, orders: 0, users: 0 })
-    months.get(month).payout += Number(item.amount || 0)
-  }
+  const now = new Date()
+  const to = query.to || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const built = buildBusinessStats({
+    orders,
+    scrapers: mockScrapers(),
+    withdrawals: allWithdrawals().map((item) => ({
+      ...item,
+      paid: (item.channel === 'wechat' || item.channel === 'alipay') && Number(item.status) === 2,
+    })),
+    users,
+    from,
+    to,
+    group: query.group,
+  })
   const firstOrder = buildFirstOrderRates(users, orders, { from, to })
   const firstByMonth = new Map(firstOrder.months.map((row) => [row.month, row]))
-  const monthRows = [...months.values()].sort((a, b) => a.month.localeCompare(b.month)).map((row) => ({
-    ...row,
-    commission: row.commission.toFixed(2),
-    rebate: row.rebate.toFixed(2),
-    payout: row.payout.toFixed(2),
-    profit: (row.commission - row.rebate).toFixed(2),
-    first_order_7d: firstByMonth.get(row.month)?.days7 || { converted: 0, cohort: 0, rate: null },
-    first_order_30d: firstByMonth.get(row.month)?.days30 || { converted: 0, cohort: 0, rate: null },
-  }))
+  const months = built.cashflow.map((row) => {
+    const growth = built.growth.find((item) => item.month === row.month) || { orders: 0, users: 0 }
+    return {
+      month: row.month,
+      commission: row.commission,
+      rebate: row.rebate,
+      payout: row.payout,
+      profit: (Number(row.commission) - Number(row.rebate)).toFixed(2),
+      orders: growth.orders,
+      users: growth.users,
+      first_order_7d: firstByMonth.get(row.month)?.days7 || { converted: 0, cohort: 0, rate: null },
+      first_order_30d: firstByMonth.get(row.month)?.days30 || { converted: 0, cohort: 0, rate: null },
+    }
+  })
   const vipRows = vipLevels.map((vip) => ({
     vip_name: vip.vip_name,
     rebate_rate: vip.rebate_rate,
     count: users.filter((user) => user.vip_id === vip.id).length,
   }))
-  return { data: { months: monthRows, vips: vipRows } }
+  return { data: { ...built, months, vips: vipRows } }
 }
 
 export const getReturningOrderStats = async (query = {}) => (
@@ -673,7 +920,18 @@ export const getReturningOrderStats = async (query = {}) => (
 
 export const updateWithdrawalStatus = async () => ({ data: true })
 
-export const getAppeals = async () => ({ data: appeals })
+export const getAppeals = async () => ({
+  data: appeals.map((item) => {
+    const order = orders.find((row) => row.id === item.hotel_order_id)
+    return {
+      ...item,
+      order: order
+        ? { ...order, confirmation_num: order.confirmation_num || item.confirmation_num }
+        : { confirmation_num: item.confirmation_num, amount: item.amount },
+      user: userOf(item.user_id),
+    }
+  }),
+})
 
 export const updateAppealStatus = async (payload) => {
   const appeal = appeals.find((item) => Number(item.id) === Number(payload.id))
@@ -691,9 +949,74 @@ export const updateAppealStatus = async (payload) => {
 
 export const getAllStaff = async () => ({ staffList })
 
-export const getScrapperOrders = async () => ({ data: [], pagination: { totalItems: 0 } })
+export const getScrapperOrders = async (query = {}) => {
+  const tab = Number(query.tab ?? 0)
+  const data = tab === 0
+    ? [{
+        id: 1,
+        confirmation_number: '3374032874',
+        gnr_num: 'GNR1',
+        property_name: 'Courtyard Test',
+        guest_last_name: 'LUO',
+        arrival_date: '2026-09-02T00:00:00.000Z',
+        departure_date: '2026-09-05T00:00:00.000Z',
+        commission_amount: '17.85',
+        commission_currency: 'USD',
+        commission_status: 'Paid',
+        createdAt: '2026-09-10 12:00:00',
+      }]
+    : [{
+        tacs_id: 10293,
+        payor_name: 'Courtyard Test',
+        guest_name: 'LUO, WENWEI',
+        confirmation: '3374032874',
+        arrival: '2026-09-02T00:00:00.000Z',
+        departure: '2026-09-05T00:00:00.000Z',
+        txn: 'Paid',
+        payment_amt: '17.85',
+        payment_curr: 'USD',
+        paid_amt: '17.85',
+        paid_curr: 'USD',
+        createdAt: '2026-09-10 12:00:00',
+      }]
+  return { data, pagination: { totalItems: data.length } }
+}
 
-export const searchScraperOrders = async () => ({ success: true, data: [] })
+export const searchScraperOrders = async (query = {}) => {
+  const keyword = String(query.query ?? '').trim()
+  const id = String(query.id ?? '').trim()
+  const rows = [
+    {
+      id: 1,
+      confirmation_number: '3374032874',
+      gnr_num: 'GNR1',
+      property_name: 'Courtyard Test',
+      guest_last_name: 'LUO',
+      arrival_date: '2026-09-02',
+      departure_date: '2026-09-05',
+      commission_amount: '17.85',
+      commission_currency: 'USD',
+      commission_status: 'Paid',
+    },
+    {
+      tacs_id: 10293,
+      payor_name: 'Courtyard Test',
+      guest_name: 'LUO, WENWEI',
+      confirmation: '3374032874',
+      arrival: '2026-09-02',
+      departure: '2026-09-05',
+      txn: 'Paid',
+      payment_amt: '17.85',
+      payment_curr: 'USD',
+    },
+  ]
+  const data = rows.filter((row) => {
+    const matchQuery = !keyword || [row.confirmation_number, row.confirmation, row.gnr_num].some((value) => String(value || '').includes(keyword))
+    const matchId = !id || [row.id, row.tacs_id].some((value) => String(value ?? '') === id)
+    return matchQuery && matchId
+  })
+  return { success: true, data }
+}
 
 export const getRecentManualOrders = async () => ({ data: [] })
 
@@ -905,3 +1228,4 @@ export const getAccorOrders = async (params) => {
     pagination: { currentPage: page, totalItems: list.length, totalPages: Math.ceil(list.length / limit) || 1, pageSize: limit },
   }
 }
+
