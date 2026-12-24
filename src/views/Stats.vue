@@ -250,7 +250,7 @@
           <div><span>老客回归率</span><strong>{{ formatEmptyPct(retainKpis.returning_rate) }}</strong></div>
         </div>
         <div class="grid grid--retain">
-          <StackedBarChart title="新老客订单" unit="单" :labels="retainLabels" :series="retainStackSeries">
+          <StackedBarChart title="新老客订单" unit="单" fill :labels="retainLabels" :series="retainStackSeries">
             <template #action>
               <button class="btn btn--ghost" type="button" @click="retainDetail = !retainDetail">{{ retainDetail ? '收起明细' : '查看明细' }}</button>
             </template>

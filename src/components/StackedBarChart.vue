@@ -1,5 +1,5 @@
 <template>
-  <div class="chart" @mouseleave="hoverIndex = null">
+  <div class="chart" :class="{ 'chart--fill': fill }" @mouseleave="hoverIndex = null">
     <div class="chart__head">
       <h3>{{ title }}</h3>
       <div class="chart__legend">
@@ -78,10 +78,11 @@ const props = defineProps({
   series: { type: Array, default: () => [] },
   percent: { type: Boolean, default: false },
   unit: { type: String, default: '' },
+  fill: { type: Boolean, default: false },
 })
 
-const { bodyEl, width } = useChartBox()
-const height = 280
+const { bodyEl, width, height: boxHeight } = useChartBox()
+const height = computed(() => (props.fill ? Math.max(280, boxHeight.value) : 280))
 const pad = { top: 10, right: 8, bottom: 26, left: 46 }
 const hoverIndex = ref(null)
 
@@ -103,7 +104,7 @@ const yTicks = computed(() => {
   const ticks = 4
   return Array.from({ length: ticks + 1 }, (_, index) => {
     const value = (maxValue.value / ticks) * index
-    const y = pad.top + (1 - index / ticks) * (height - pad.top - pad.bottom)
+    const y = pad.top + (1 - index / ticks) * (height.value - pad.top - pad.bottom)
     return { value, y, label: formatTick(value) }
   })
 })
@@ -141,20 +142,21 @@ function formatLabel(label) {
 
 function xAt(index) {
   const count = props.labels.length
-  if (count <= 1) return pad.left + (width.value - pad.left - pad.right) / 2
-  return pad.left + (index / (count - 1)) * (width.value - pad.left - pad.right)
+  const span = width.value - pad.left - pad.right
+  const slot = span / Math.max(count, 1)
+  return pad.left + slot * index + slot / 2
 }
 
 function yAt(value) {
   const max = maxValue.value || 1
-  return pad.top + (1 - (Number(value) || 0) / max) * (height - pad.top - pad.bottom)
+  return pad.top + (1 - (Number(value) || 0) / max) * (height.value - pad.top - pad.bottom)
 }
 
 const stacks = computed(() => {
   const count = props.labels.length
   const span = width.value - pad.left - pad.right
   const slot = count ? span / Math.max(count, 1) : span
-  const barWidth = Math.max(8, Math.min(36, slot * 0.58))
+  const barWidth = Math.max(14, Math.min(52, slot * 0.46))
   return props.labels.map((_, index) => {
     const x = xAt(index) - barWidth / 2
     let acc = 0
@@ -210,13 +212,15 @@ function onMove(event) {
     return
   }
   const span = width.value - pad.left - pad.right
-  const ratio = (x - pad.left) / span
-  hoverIndex.value = Math.round(Math.min(1, Math.max(0, ratio)) * (count - 1))
+  const slot = span / count
+  hoverIndex.value = Math.min(count - 1, Math.max(0, Math.floor((x - pad.left) / slot)))
 }
 </script>
 
 <style scoped>
 .chart { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 12px 6px; height: 100%; box-sizing: border-box; }
+.chart--fill { display: flex; flex-direction: column; }
+.chart--fill .chart__body { flex: 1; min-height: 280px; }
 .chart__head { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 4px; min-height: 28px; }
 .chart__head h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .chart__legend { display: flex; gap: 10px; flex-wrap: wrap; margin-left: auto; }
