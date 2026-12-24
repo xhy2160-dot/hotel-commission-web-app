@@ -1,15 +1,13 @@
 <template>
   <div class="chart" @mouseleave="hoverIndex = null">
     <div class="chart__head">
-      <div>
-        <h3>{{ title }}</h3>
-        <p v-if="subtitle">{{ subtitle }}</p>
-      </div>
+      <h3>{{ title }}</h3>
       <div class="chart__legend">
         <span v-for="line in lines" :key="line.key" class="chart__key">
           <i :style="{ background: line.color }" />{{ line.label }}
         </span>
       </div>
+      <slot name="action" />
     </div>
     <div v-if="!labels.length" class="chart__empty">这个范围内没有数据</div>
     <div v-else class="chart__body">
@@ -75,11 +73,12 @@ const props = defineProps({
   labels: { type: Array, default: () => [] },
   series: { type: Array, default: () => [] },
   percent: { type: Boolean, default: false },
+  unit: { type: String, default: '' },
 })
 
 const width = 720
-const height = 240
-const pad = { top: 16, right: 16, bottom: 32, left: 52 }
+const height = 228
+const pad = { top: 10, right: 8, bottom: 26, left: 46 }
 const hoverIndex = ref(null)
 
 const lines = computed(() => props.series.filter((item) => item && item.values))
@@ -118,9 +117,9 @@ const xLabels = computed(() => {
 })
 
 function formatTick(value) {
-  if (props.percent) return `${Math.round(value)}%`
-  if (Number.isInteger(value)) return value.toLocaleString('zh-CN')
-  return (Math.round(value * 10) / 10).toLocaleString('zh-CN')
+  if (props.percent || props.unit === '%') return `${Math.round(value)}%`
+  const text = Number.isInteger(value) ? value.toLocaleString('zh-CN') : (Math.round(value * 10) / 10).toLocaleString('zh-CN')
+  return props.unit ? `${text}${props.unit}` : text
 }
 
 function stackValue(index, raw) {
@@ -132,7 +131,7 @@ function stackValue(index, raw) {
 
 function formatLabel(label) {
   const text = String(label || '')
-  if (/^\d{4}-\d{2}$/.test(text)) return text.slice(2)
+  if (/^\d{4}-\d{2}$/.test(text)) return `${Number(text.slice(5))}月`
   return text
 }
 
@@ -213,16 +212,15 @@ function onMove(event) {
 </script>
 
 <style scoped>
-.chart { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px 16px 8px; }
-.chart__head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
-.chart__head h3 { margin: 0; font-size: 15px; }
-.chart__head p { margin: 4px 0 0; color: #6b7280; font-size: 12px; }
-.chart__legend { display: flex; gap: 12px; flex-wrap: wrap; }
+.chart { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 12px 6px; height: 100%; box-sizing: border-box; }
+.chart__head { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 4px; min-height: 28px; }
+.chart__head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.chart__legend { display: flex; gap: 10px; flex-wrap: wrap; margin-left: auto; }
 .chart__key { display: inline-flex; align-items: center; gap: 6px; color: #4b5563; font-size: 12px; }
-.chart__key i { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+.chart__key i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .chart__empty { height: 180px; display: grid; place-items: center; color: #9ca3af; font-size: 13px; }
 .chart__body { position: relative; }
-.chart__svg { width: 100%; height: 240px; display: block; }
+.chart__svg { width: 100%; height: auto; display: block; }
 .chart__grid { stroke: #f3f4f6; stroke-width: 1; }
 .chart__tick, .chart__xlabel { fill: #9ca3af; font-size: 10px; text-anchor: end; }
 .chart__xlabel { text-anchor: middle; }

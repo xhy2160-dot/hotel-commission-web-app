@@ -116,6 +116,16 @@ export function isNotCheckedOut(order, today) {
   return Boolean(checkout && today && checkout > today)
 }
 
+export function rebateDetermined(order) {
+  const bucket = classifyOrderBucket(order)
+  if (bucket === 'pending') return false
+  const status = Number(order?.status)
+  if (status === 1 || status === 2) {
+    return num(order?.amount) > 0 || Boolean(order?.rebate_calculated_at)
+  }
+  return true
+}
+
 export function orderCommissionCny(order, matchedAmount = 0) {
   const snapshot = num(order?.commission_cny)
   if (snapshot > 0) return snapshot
@@ -148,6 +158,7 @@ function emptyOps(month) {
     matched_commission: 0,
     payable_rebate: 0,
     unmatched_commission: 0,
+    pending_commission: 0,
     matched_orders: 0,
     pending_orders: 0,
   }
@@ -201,7 +212,8 @@ function packCash(row) {
 
 function packOps(row, settling) {
   const retention = row.matched_commission - row.payable_rebate
-  const overall = row.matched_commission + row.unmatched_commission
+  const pendingCommission = num(row.pending_commission)
+  const overall = row.matched_commission + pendingCommission + row.unmatched_commission
   return {
     month: row.month,
     matched_commission: money(row.matched_commission),
@@ -210,9 +222,10 @@ function packOps(row, settling) {
     retention_rate: ratio(retention, row.matched_commission),
     rebate_share: ratio(row.payable_rebate, row.matched_commission),
     unmatched_commission: money(row.unmatched_commission),
+    pending_commission: money(pendingCommission),
     total_commission: money(overall),
     overall_commission: money(overall),
-    operating_profit: money(overall - row.payable_rebate),
+    operating_profit: money(retention + row.unmatched_commission),
     matched_orders: row.matched_orders,
     settling,
   }
@@ -353,7 +366,9 @@ export function buildBusinessStats({
     const bucket = classifyOrderBucket(order)
     const statusRow = ensure(statuses, month, emptyStatus)
     statusRow.total += 1
-    statusRow[bucket] += 1
+    const awaitingRebate = [1, 2].includes(Number(order.status)) && !rebateDetermined(order)
+    if (awaitingRebate && !isNotCheckedOut(order, asOf)) statusRow.pending_settlement += 1
+    else statusRow[bucket] += 1
     if (isNotCheckedOut(order, asOf)) statusRow.not_checked_out += 1
     else if (bucket === 'pending') statusRow.pending_settlement += 1
     const reason = ineligibleReason(order)
@@ -362,14 +377,16 @@ export function buildBusinessStats({
     if (reason === 'appeal_rejected') statusRow.ineligible_rejected += 1
 
     const matchedAmount = orderCommissionCny(order, commissionByOrder.get(order.id))
-    if (matchedAmount > 0 && bucket !== 'pending') {
+    if (matchedAmount > 0 && rebateDetermined(order)) {
       const opsRow = ensure(ops, month, emptyOps)
       opsRow.matched_commission += matchedAmount
       opsRow.matched_orders += 1
       if ([1, 2].includes(Number(order.status))) opsRow.payable_rebate += num(order.amount)
     }
-    if (matchedAmount > 0 && bucket === 'pending') {
-      ensure(ops, month, emptyOps).pending_orders += 1
+    if (matchedAmount > 0 && !rebateDetermined(order)) {
+      const opsRow = ensure(ops, month, emptyOps)
+      opsRow.pending_orders += 1
+      opsRow.pending_commission += matchedAmount
     }
   }
 
@@ -420,7 +437,7 @@ export function buildBusinessStats({
   let payableRebate = 0
   for (const order of orders) {
     if (selectedGroup && !matchesGroup(hotelGroupOfOrder(order), selectedGroup)) continue
-    if (classifyOrderBucket(order) === 'pending') continue
+    if (!rebateDetermined(order)) continue
     const matchedAmount = orderCommissionCny(order, commissionByOrder.get(order.id))
     if (matchedAmount <= 0) continue
     matchedCommission += matchedAmount

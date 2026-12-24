@@ -1,15 +1,13 @@
 <template>
   <div class="chart" @mouseleave="hoverIndex = null">
     <div class="chart__head">
-      <div>
-        <h3>{{ title }}</h3>
-        <p v-if="subtitle">{{ subtitle }}</p>
-      </div>
-      <div class="chart__legend">
+      <h3>{{ title }}</h3>
+      <div v-if="lines.length > 1" class="chart__legend">
         <span v-for="line in lines" :key="line.key" class="chart__key">
           <i :style="{ background: line.color }" />{{ line.label }}
         </span>
       </div>
+      <slot name="action" />
     </div>
     <div v-if="!labels.length" class="chart__empty">这个范围内没有数据</div>
     <div v-else class="chart__body">
@@ -19,6 +17,9 @@
           role="img"
           @mousemove="onMove"
       >
+        <g v-for="(band, index) in mutedBands" :key="`m-${index}`">
+          <rect :x="band.x" :y="pad.top" :width="band.width" :height="height - pad.top - pad.bottom" class="chart__muted" />
+        </g>
         <g v-for="(tick, index) in yTicks" :key="`y-${index}`">
           <line :x1="pad.left" :x2="width - pad.right" :y1="tick.y" :y2="tick.y" class="chart__grid" />
           <text :x="pad.left - 8" :y="tick.y + 4" class="chart__tick">{{ tick.label }}</text>
@@ -39,7 +40,7 @@
           <line :x1="hover.x" :x2="hover.x" :y1="pad.top" :y2="height - pad.bottom" class="chart__guide" />
         </g>
         <g v-for="label in xLabels" :key="`${label.index}-${label.text}`">
-          <text :x="xAt(label.index)" :y="height - 10" class="chart__xlabel">{{ label.text }}</text>
+          <text :x="xAt(label.index)" :y="height - 8" class="chart__xlabel">{{ label.text }}</text>
         </g>
         <rect
             :x="pad.left"
@@ -75,19 +76,23 @@ const props = defineProps({
   labels: { type: Array, default: () => [] },
   series: { type: Array, default: () => [] },
   fill: { type: Boolean, default: false },
+  unit: { type: String, default: '' },
+  muted: { type: Array, default: () => [] },
+  compact: { type: Boolean, default: false },
 })
 
 const width = 720
-const height = 240
-const pad = { top: 16, right: 16, bottom: 32, left: 52 }
+const height = computed(() => (props.compact ? 168 : 228))
+const pad = { top: 10, right: 8, bottom: 26, left: 54 }
 const hoverIndex = ref(null)
 
 const lines = computed(() => props.series.filter((item) => item && item.values))
 const dotR = computed(() => (props.labels.length > 20 ? 2.4 : 3.5))
 
 const maxValue = computed(() => {
-  const values = lines.value.flatMap((item) => item.values.map((value) => Number(value) || 0))
+  const values = lines.value.flatMap((item) => item.values.map((value) => (value === null || value === undefined || value === '' ? null : Number(value))).filter((value) => Number.isFinite(value)))
   const max = Math.max(0, ...values)
+  if (props.unit === '%') return 100
   if (max <= 5) return 5
   const step = 10 ** Math.floor(Math.log10(max))
   return Math.ceil(max / step) * step
@@ -97,7 +102,7 @@ const yTicks = computed(() => {
   const ticks = 4
   return Array.from({ length: ticks + 1 }, (_, index) => {
     const value = (maxValue.value / ticks) * index
-    const y = pad.top + (1 - index / ticks) * (height - pad.top - pad.bottom)
+    const y = pad.top + (1 - index / ticks) * (height.value - pad.top - pad.bottom)
     return { value, y, label: formatTick(value) }
   })
 })
@@ -116,18 +121,21 @@ const xLabels = computed(() => {
 
 function formatTick(value) {
   const abs = Math.abs(value)
+  let text
   if (abs >= 10000) {
     const wan = value / 10000
-    return `${Number.isInteger(wan) ? wan : wan.toFixed(1)}万`
-  }
-  if (Number.isInteger(value)) return value.toLocaleString('zh-CN')
-  return (Math.round(value * 10) / 10).toLocaleString('zh-CN')
+    text = `${Number.isInteger(wan) ? wan : wan.toFixed(1)}万`
+  } else if (Number.isInteger(value)) text = value.toLocaleString('zh-CN')
+  else text = (Math.round(value * 10) / 10).toLocaleString('zh-CN')
+  if (props.unit === '%') return `${text}%`
+  if (props.unit === '¥') return `¥${text}`
+  return text
 }
 
 function formatLabel(label) {
   const text = String(label || '')
   if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text.slice(5)
-  if (/^\d{4}-\d{2}$/.test(text)) return text.slice(2)
+  if (/^\d{4}-\d{2}$/.test(text)) return `${Number(text.slice(5))}月`
   return text
 }
 
@@ -150,18 +158,48 @@ function xAt(index) {
 
 function yAt(value) {
   const max = maxValue.value || 1
-  return pad.top + (1 - (Number(value) || 0) / max) * (height - pad.top - pad.bottom)
+  return pad.top + (1 - (Number(value) || 0) / max) * (height.value - pad.top - pad.bottom)
+}
+
+const mutedBands = computed(() => {
+  const count = props.labels.length
+  if (!count) return []
+  const span = width - pad.left - pad.right
+  const slot = count <= 1 ? span : span / (count - 1)
+  return props.labels.map((_, index) => {
+    if (!props.muted[index]) return null
+    const x = xAt(index) - slot / 2
+    return { x: Math.max(pad.left, x), width: slot }
+  }).filter(Boolean)
+})
+
+function isMissing(value) {
+  return value === null || value === undefined || value === ''
 }
 
 const plotted = computed(() => lines.value.map((line) => {
-  const dots = (line.values || []).map((value, index) => ({ x: xAt(index), y: yAt(value), value }))
-  const path = dots.length ? `M${dots.map((point) => `${point.x},${point.y}`).join(' L')}` : ''
-  const last = dots[dots.length - 1]
-  const first = dots[0]
-  const area = props.fill && first && last
-    ? `${path} L${last.x},${height - pad.bottom} L${first.x},${height - pad.bottom} Z`
+  const dots = (line.values || []).map((value, index) => (
+    isMissing(value) ? null : { x: xAt(index), y: yAt(value), value }
+  ))
+  const segments = []
+  let current = []
+  for (const dot of dots) {
+    if (!dot) {
+      if (current.length) segments.push(current)
+      current = []
+      continue
+    }
+    current.push(dot)
+  }
+  if (current.length) segments.push(current)
+  const path = segments.map((segment) => `M${segment.map((point) => `${point.x},${point.y}`).join(' L')}`).join(' ')
+  const visible = dots.filter(Boolean)
+  const last = visible[visible.length - 1]
+  const first = visible[0]
+  const area = props.fill && first && last && segments.length === 1
+    ? `${path} L${last.x},${height.value - pad.bottom} L${first.x},${height.value - pad.bottom} Z`
     : ''
-  return { ...line, path, area, dots }
+  return { ...line, path, area, dots: visible }
 }))
 
 const hover = computed(() => {
@@ -198,16 +236,16 @@ function onMove(event) {
 </script>
 
 <style scoped>
-.chart { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px 16px 8px; }
-.chart__head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
-.chart__head h3 { margin: 0; font-size: 15px; }
-.chart__head p { margin: 4px 0 0; color: #6b7280; font-size: 12px; }
-.chart__legend { display: flex; gap: 12px; flex-wrap: wrap; }
+.chart { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 12px 6px; height: 100%; box-sizing: border-box; }
+.chart__head { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 4px; min-height: 28px; }
+.chart__head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.chart__legend { display: flex; gap: 10px; flex-wrap: wrap; margin-left: auto; }
 .chart__key { display: inline-flex; align-items: center; gap: 6px; color: #4b5563; font-size: 12px; }
-.chart__key i { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+.chart__key i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .chart__empty { height: 180px; display: grid; place-items: center; color: #9ca3af; font-size: 13px; }
 .chart__body { position: relative; }
-.chart__svg { width: 100%; height: 240px; display: block; }
+.chart__svg { width: 100%; height: auto; display: block; }
+.chart__muted { fill: #f8fafc; }
 .chart__grid { stroke: #f3f4f6; stroke-width: 1; }
 .chart__tick, .chart__xlabel { fill: #9ca3af; font-size: 10px; text-anchor: end; }
 .chart__xlabel { text-anchor: middle; }
